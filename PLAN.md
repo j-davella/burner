@@ -1,3 +1,6 @@
+> Superseded (2026-11-28): the camera, 3D HUD, design tools, projects, history and Pi/wireless ideas below were dropped
+> in favor of a simple flow (Material, file, Etch/Fill/Cut, GO) plus the Ask Claude helper. Kept for history.
+
 # Burner — upgrade plan (2026-11-26)
 
 Status: all phases (0-7 and 3b) done on branch `upgrade`, not pushed. Needs real-hardware checks: COM port on Windows, flake on NixOS, USB camera, air assist output.
