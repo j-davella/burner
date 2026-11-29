@@ -17,7 +17,7 @@ the port.
 The port list always ends with "Simulator (no laser)": a fake GRBL 1.1 for
 trying the UI or testing streaming without a machine.
 """
-import argparse, asyncio, base64, glob, hashlib, json, os, re, struct, sys, threading, time, urllib.parse
+import argparse, asyncio, base64, glob, hashlib, json, os, re, shutil, struct, sys, threading, time, urllib.parse
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("BURNER_PORT", "8765"))
@@ -26,7 +26,11 @@ WEB = os.path.join(HERE, "web")
 GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 IS_WIN = sys.platform.startswith("win")
 SIM_PATH = "sim"
+DATA = os.path.join((os.environ.get("APPDATA") if sys.platform.startswith("win") else os.environ.get("XDG_DATA_HOME"))
+                    or os.path.expanduser("~/.local/share"), "burner")
+AUDIT = os.path.join(DATA, "assistant-audit.jsonl")
 SIM_SPEED = 1.0
+CLAUDE = os.environ.get("BURNER_CLAUDE") or shutil.which("claude")
 
 try:  # never crash on a port name the console can't print
     sys.stdout.reconfigure(errors="replace")
@@ -889,6 +893,130 @@ async def respond(writer, code, msg, body=b"", ctype="text/plain; charset=utf-8"
     writer.close()
 
 
+# ---------- settings helper (Claude Sonnet, no tools) ----------
+# Turns "make the etch 10% darker" into proposed setting changes. The model gets no tools,
+# no files and no shell: it only returns JSON. This bridge checks every change against hard
+# limits, the page shows it for Apply, and everything is appended to AUDIT.
+ASSIST_SYSTEM = (
+    "You adjust laser engraver settings for one material in a small app. You cannot do anything "
+    "else. Reply with ONLY a JSON object, no prose outside it: "
+    '{"say": "<one short plain-English sentence for a non-technical person>", '
+    '"changes": [{"op": "score|fill|cut", "field": "power|feed|passes|interval", "to": <number>}]}. '
+    "op score = Etch (engraved lines), fill = filled areas, cut = cutting. power is percent 1-100, "
+    "feed is speed in mm/s (slower = more burn), passes is a whole number, interval is fill line "
+    "spacing in mm (smaller = darker). 'Darker' or 'stronger' means more power or slower feed; "
+    "prefer power unless the person mentions speed. Make small, sensible changes: 'N% darker' "
+    "means raise power by about N% of its current value. Use the current values given. If the "
+    "request is unclear, unsafe, or not about these settings, return an empty changes list and "
+    "say why in 'say'."
+)
+ASSIST_BOUNDS = {"power": (1, 100), "feed": (0.5, 200), "passes": (1, 10), "interval": (0.02, 1)}
+ASSIST_MAX_JUMP = 2.0   # new value within [current/2, current*2]
+
+
+def audit(entry):
+    try:
+        os.makedirs(DATA, exist_ok=True)
+        entry["t"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(AUDIT, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry) + "\n")
+    except OSError as e:
+        say("audit write failed:", e)
+
+
+def audit_text(n=200):
+    try:
+        with open(AUDIT, encoding="utf-8") as fh:
+            rows = [json.loads(l) for l in fh.read().splitlines()[-n:] if l.strip()]
+    except (OSError, ValueError):
+        return "No assistant activity yet.\n"
+    out = []
+    for r in reversed(rows):
+        ev = r.get("event")
+        if ev == "ask":
+            ch = "; ".join("%s %s %s -> %s" % (c["op"], c["field"], c.get("from"), c["to"]) for c in r.get("changes", [])) or "no changes"
+            out.append("%s  ASK      [%s] %r\n                     proposed: %s\n                     said: %s" % (r["t"], r.get("material", "?"), r.get("request", ""), ch, r.get("say", r.get("error", ""))))
+        else:
+            out.append("%s  %-8s [%s] id %s" % (r["t"], str(ev).upper(), r.get("material", "?"), r.get("id", "?")))
+    return "\n".join(out) + "\n"
+
+
+def vet_changes(raw, state):
+    cur = (state or {}).get("ops", {}) if isinstance(state, dict) else {}
+    good, notes = [], []
+    for c in raw if isinstance(raw, list) else []:
+        try:
+            op, field, to = str(c["op"]), str(c["field"]), float(c["to"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if op not in ("score", "fill", "cut") or field not in ASSIST_BOUNDS or (field == "interval" and op != "fill"):
+            notes.append("ignored %s %s" % (op, field)); continue
+        old = (cur.get(op) or {}).get(field)
+        if not isinstance(old, (int, float)):
+            notes.append("no current value for %s %s" % (op, field)); continue
+        lo, hi = ASSIST_BOUNDS[field]
+        if field == "passes":
+            to = round(to)
+        if not (lo <= to <= hi) or not (old / ASSIST_MAX_JUMP - 1e-9 <= to <= old * ASSIST_MAX_JUMP + 1e-9):
+            notes.append("%s %s %s is outside the safe range" % (op, field, to)); continue
+        if to != old:
+            good.append({"op": op, "field": field, "from": old, "to": round(to, 3)})
+    return good, notes
+
+
+async def assist(req):
+    material = str(req.get("material", ""))[:80]
+    request = str(req.get("request", "")).strip()[:500]
+    state = req.get("state") if isinstance(req.get("state"), dict) else {}
+    if not request:
+        return {"ok": False, "error": "Type what you want changed."}
+    if not CLAUDE:
+        audit({"event": "ask", "material": material, "request": request, "error": "claude CLI not found"})
+        return {"ok": False, "error": "The Claude command-line tool was not found on this computer."}
+    prompt = "Material: %s\nCurrent settings (JSON): %s\nRequest: %s\n" % (material, json.dumps(state.get("ops", {})), request)
+    os.makedirs(DATA, exist_ok=True)
+    cmd = [CLAUDE, "-p", "--model", "sonnet", "--tools", "", "--no-session-persistence", "--disable-slash-commands",
+           "--strict-mcp-config", "--output-format", "text", "--system-prompt", ASSIST_SYSTEM]
+    try:
+        p = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                                                 stderr=asyncio.subprocess.PIPE, cwd=DATA)
+        out, err = await asyncio.wait_for(p.communicate(prompt.encode()), 120)
+    except Exception as e:
+        try:
+            p.kill()
+        except Exception:
+            pass
+        audit({"event": "ask", "material": material, "request": request, "error": "helper failed: %s" % e})
+        return {"ok": False, "error": "The helper did not answer. Try again."}
+    text = out.decode("utf-8", "replace")
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        data = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        data = {}
+    changes, notes = vet_changes(data.get("changes"), state)
+    say_ = str(data.get("say", ""))[:300] or "I could not work out a change for that."
+    if notes:
+        say_ += " (" + "; ".join(notes) + ")"
+    aid = "%d" % int(time.time() * 1000)
+    audit({"event": "ask", "id": aid, "material": material, "request": request, "state": state.get("ops", {}),
+           "model_reply": text[:2000], "changes": changes, "say": say_})
+    return {"ok": True, "id": aid, "say": say_, "changes": changes}
+
+
+async def read_json_body(reader, hdr, limit=20000):
+    try:
+        n = int(hdr.get("content-length", "0"))
+    except ValueError:
+        return None
+    if n <= 0 or n > limit:
+        return None
+    try:
+        return json.loads((await asyncio.wait_for(reader.readexactly(n), 10)).decode("utf-8"))
+    except Exception:
+        return None
+
+
 async def handle(reader, writer):
     try:
         head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
@@ -923,6 +1051,28 @@ async def handle(reader, writer):
                      b"Sec-WebSocket-Accept: " + acc + b"\r\n\r\n")
         await writer.drain()
         await handle_ws(WS(reader, writer))
+        return
+
+    if method == "POST" and path in ("/assist", "/assist/outcome"):
+        # only the page this bridge serves may call these (a foreign page cannot: wrong Origin)
+        if hdr.get("origin", "") not in ["http://" + h for h in local_names()]:
+            await respond(writer, 403, b"Forbidden", b"bad origin")
+            return
+        body = await read_json_body(reader, hdr)
+        if not isinstance(body, dict):
+            await respond(writer, 400, b"Bad Request", b"bad body")
+            return
+        if path == "/assist":
+            res = await assist(body)
+        else:
+            ev = body.get("event")
+            if ev in ("applied", "dismissed"):
+                audit({"event": ev, "id": str(body.get("id", ""))[:40], "material": str(body.get("material", ""))[:80]})
+            res = {"ok": True}
+        await respond(writer, 200, b"OK", json.dumps(res).encode(), "application/json; charset=utf-8")
+        return
+    if method == "GET" and path.split("?")[0] == "/assistant-audit.txt":
+        await respond(writer, 200, b"OK", audit_text().encode("utf-8"))
         return
 
     if method != "GET":

@@ -70,7 +70,7 @@ function addVecNorm(name, n0, v){
   if(v.polys.length<n0) log('Joined '+n0+' pieces into '+v.polys.length+' contours','dim');
   const polys=v.polys, w=v.w, h=v.h, pts=v.pts;
   addObj({type:'vec', name, polys, cx:0, cy:0, cw:w, ch:h, sx:1, sy:1, pathOp:polys.map(()=>'score'), psel:new Set(), set:defaultOps()});
-  log('Vector '+name+': '+polys.length+' paths, '+pts+' pts, '+(w/MM).toFixed(3)+' x '+(h/MM).toFixed(3)+' in. All contours start as Score. Default power/speed are placeholders, dial them in on scrap.','dim');
+  log('Vector '+name+': '+polys.length+' paths, '+pts+' pts, '+(w/MM).toFixed(3)+' x '+(h/MM).toFixed(3)+' in. All lines start as Etch.','dim');
 }
 
 // ----- SVG -----
@@ -121,7 +121,7 @@ function parseSVG(t){
 function objSummary(o){
   if(o.type==='img'){ const r=o.r||{}; return (r.rDither?'dither ':'gray ')+(r.rLpi||'')+'lpi '+(r.rPmax!==undefined?r.rPmax+'%':''); }
   const c={cut:0,score:0,fill:0}; o.pathOp.forEach(x=>{ if(c[x]!==undefined) c[x]++; });
-  return ['cut','score','fill'].filter(k=>c[k]).map(k=>k+' '+c[k]).join(' · ')||'all off';
+  return ['score','fill','cut'].filter(k=>c[k]).map(k=>(k==='score'?'etch':k)+' '+c[k]).join(' · ')||'all off';
 }
 function renderObjList(){
   const el=$('objList');
@@ -148,15 +148,13 @@ function syncProps(){
   set('oX',(sel.x/MM).toFixed(3)); set('oY',(sel.y/MM).toFixed(3));
   set('oW',(oW(sel)/MM).toFixed(3)); set('oH',(oH(sel)/MM).toFixed(3)); set('oR',+sel.rot.toFixed(2));
   const im = sel.type==='img';
-  $('cropBtn').disabled = !im; $('uncropBtn').disabled = !im;
-  $('cropBtn').textContent = cropMode ? 'Done cropping' : 'Crop';
   $('vecProps').style.display = im ? 'none' : '';
   if(!im){
     for(const op of OPS) for(const k of ['power','feed','passes']) set('op_'+op+'_'+k, sel.set[op][k]);
     set('op_fill_interval', sel.set.fill.interval);
     for(const op of OPS) $('op_'+op+'_air').checked=!!sel.set[op].air;
     const cnt={cut:0,score:0,fill:0,off:0}; sel.pathOp.forEach(o=>cnt[o]++);
-    $('pathInfo').innerHTML = '<b style="color:var(--tx)">'+sel.psel.size+'</b> of '+sel.polys.length+' contours picked &middot; <span style="color:#ff5a6a">cut '+cnt.cut+'</span> &middot; <span style="color:#3ce0ff">score '+cnt.score+'</span> &middot; <span style="color:#2ee59d">fill '+cnt.fill+'</span> &middot; off '+cnt.off;
+    $('pathInfo').innerHTML = '<b style="color:var(--tx)">'+sel.psel.size+'</b> of '+sel.polys.length+' contours picked &middot; <span style="color:#ff5a6a">etch '+cnt.score+'</span> &middot; <span style="color:#2ee59d">fill '+cnt.fill+'</span> &middot; <span style="color:#ff5a6a">cut '+cnt.cut+'</span> &middot; off '+cnt.off;
     fillPresetSel('vPreset','vector', sel.preset||'');
     $('opsFrom').textContent = sel.preset===undefined ? '(default)' : sel.preset.startsWith('mat:') ? '(from '+sel.preset.slice(4)+')' : sel.preset ? '(preset '+sel.preset+')' : '(edited)';
   }
@@ -180,19 +178,9 @@ document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{
   if(open) log(open+' open contour'+(open>1?'s':'')+' skipped for Fill (fill needs closed shapes)','warn');
   layoutChanged();
 });
-$('onlySelBtn').onclick=()=>{ if(!sel){ log('Select an object first','warn'); return; } objs.forEach(o=>o.on=(o===sel)); layoutChanged(); log('Only "'+sel.name+'" is on','dim'); };
-$('allOnBtn').onclick=()=>{ objs.forEach(o=>o.on=true); layoutChanged(); };
 $('pathOuter').onclick=()=>{ if(!sel||sel.type!=='vec') return; const ins=containedIdx(sel); sel.psel=new Set(sel.polys.map((_,i)=>i).filter(i=>!ins.has(i)&&isClosed(sel.polys[i]))); if(!sel.psel.size) log('No closed outer contour found','warn'); syncProps(); dirty=true; };
 $('pathInner').onclick=()=>{ if(!sel||sel.type!=='vec') return; sel.psel=containedIdx(sel); syncProps(); dirty=true; };
 $('pathAll').onclick=()=>{ if(sel&&sel.type==='vec'){ sel.psel=new Set(sel.polys.map((_,i)=>i)); syncProps(); dirty=true; } };
 $('pathNone').onclick=()=>{ if(sel&&sel.type==='vec'){ sel.psel=new Set(); syncProps(); dirty=true; } };
-$('cropBtn').onclick=()=>{ if(sel&&sel.type==='img'){ cropMode=!cropMode; syncProps(); dirty=true; } };
-$('uncropBtn').onclick=()=>{
-  if(!sel||sel.type!=='img') return; const o=sel;
-  const dx=(o.iw/2-(o.cx+o.cw/2))*o.sx, dy=-(o.ih/2-(o.cy+o.ch/2))*o.sy;
-  [o.x,o.y]=toWorld(o,dx,dy); o.cx=0; o.cy=0; o.cw=o.iw; o.ch=o.ih; layoutChanged();
-};
-$('dupBtn').onclick=()=>{ if(!sel) return; const c={...sel, x:sel.x+oW(sel)+0.125*MM}; if(sel.type==='vec'){ c.pathOp=sel.pathOp.slice(); c.psel=new Set(); c.set=JSON.parse(JSON.stringify(sel.set)); } if(sel.r) c.r={...sel.r}; objs.push(c); sel=c; cropMode=false; layoutChanged(); };
-$('toZeroBtn').onclick=()=>{ if(!sel) return; const b=layoutBounds([sel]); sel.x-=b.x0; sel.y-=b.y0; layoutChanged(); };
 $('delBtn').onclick=deleteSel;
 

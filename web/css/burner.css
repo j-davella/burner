@@ -514,3 +514,13 @@ details.sec>summary small{text-transform:none;letter-spacing:0;font-weight:500;c
 /* one place for settings: the Material picker. Per-object preset menus are hidden. */
 .row:has(> #rPreset),.row:has(> #rSaveAs),.row:has(> #vPreset),.row:has(> #vSaveAs){display:none}
 #rasterSec .fgrid,#objBox details[data-sec=place] .fgrid,#shapeProps .fgrid,#textProps .fgrid{grid-template-columns:auto minmax(0,1fr)}
+
+/* ---------- simplified layout ---------- */
+[hidden]{display:none!important}
+.gowrap{margin-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+body.hud button.go,button.go{font-size:22px;font-weight:800;letter-spacing:6px;padding:14px 0;width:100%;color:#031418;background:#00e5ff;border:0;border-radius:6px;box-shadow:0 0 18px rgba(0,229,255,.45);text-shadow:none}
+body.hud button.go:hover:not(:disabled){filter:brightness(1.12);background:#00e5ff}
+body.hud button.go.done{background:rgba(0,229,255,.18);color:#7ff3ff;box-shadow:none}
+body.hud button.go:disabled{opacity:.35;box-shadow:none}
+.assist{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) 0}
+.assist .aslist{margin:6px 0;padding-left:18px}

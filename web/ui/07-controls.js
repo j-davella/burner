@@ -84,15 +84,16 @@ function updateUI(){
   $('alarmHome').style.display = noHome ? 'none' : '';
   $('homeBtn').title = noHome ? 'Homing is off on this controller ($22=0)' : 'Run the homing cycle ($H)';
   const idle = connected && !job.running;
-  ['homeBtn','unlockBtn','zeroBtn','goZeroBtn','settingsBtn','frameBtn'].forEach(id=>$(id).disabled=!idle);
+  ['homeBtn','unlockBtn','zeroBtn','goZeroBtn','settingsBtn'].forEach(id=>$(id).disabled=!idle);
+  $('frameBtn').disabled = !(idle && job.lines.length && !layoutStale);
   if(noHome) $('homeBtn').disabled=true;
-  $('startBtn').disabled = !(idle && sawBanner && (job.lines.length || objs.some(o=>o.on)) && st.state==='Idle');
+  $('startBtn').disabled = !(idle && sawBanner && job.lines.length && !layoutStale && st.state==='Idle');
   $('pauseBtn').disabled = !(connected && job.running);
   { const held=job.paused||st.state==='Hold', pb=$('pauseBtn'); (pb.querySelector('span')||pb).textContent = held ? 'Resume' : 'Pause'; const u=pb.querySelector('use'); if(u) u.setAttribute('href', held?'#i-play':'#i-pause'); }
-  $('genBtn').disabled = job.running || !!genRunning; $('loadGcBtn').disabled = job.running; $('loadImgBtn').disabled = job.running;
+  $('genBtn').disabled = job.running || !!genRunning || !objs.some(o=>o.on); $('genBtn').classList.toggle('done', !!job.fromLayout && !layoutStale); $('loadGcBtn').disabled = job.running; $('loadImgBtn').disabled = job.running;
   $('resetBtn').disabled = !connected;
   $('layoutNote').style.display = layoutStale && objs.length ? '' : 'none';
-  updateHudStrip();
+  updateHudStrip(); if(typeof Material!=='undefined') Material.sync();
   const n=job.lines.length||1;
   $('prog').value = job.acked/n;
   if(job.running && job.cum){

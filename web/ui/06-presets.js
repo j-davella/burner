@@ -1,8 +1,5 @@
 // ---------- theme ----------
 const isHud=()=>document.body.classList.contains('hud');
-function applyTheme(){ document.body.classList.toggle('hud', $('theme').value!=='classic'); try{ staticKey=''; dirty=true; }catch{} }
-$('theme').addEventListener('change', applyTheme);
-document.body.classList.toggle('hud', $('theme').value!=='classic');
 function updateHudStrip(){
   if(!isHud()) return;
   const k=(a,b,c)=>'<span><span class="k">'+a+'</span> <span class="'+(c||'')+'">'+b+'</span></span>';

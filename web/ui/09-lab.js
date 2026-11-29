@@ -16,7 +16,7 @@ const TESTS=[
 let lab={materials:{}, current:'', slot:0, cols:5};
 try{ const v=JSON.parse(localStorage.getItem(LAB_KEY)||'null'); if(v) lab=Object.assign(lab,v); }catch{}
 let labTest='score';
-function saveLab(){ try{ localStorage.setItem(LAB_KEY, JSON.stringify(lab)); }catch(e){ log('Could not save test lab: '+e.message,'bad'); } renderMatProfiles(); }
+function saveLab(){ try{ localStorage.setItem(LAB_KEY, JSON.stringify(lab)); }catch(e){ log('Could not save test lab: '+e.message,'bad'); } renderMatProfiles(); if(typeof Material!=='undefined') Material.fill(); }
 function mat(){ if(!lab.current) return null; return lab.materials[lab.current] || (lab.materials[lab.current]={tuned:{}, attempts:[], created:Date.now()}); }
 const T=id=>TESTS.find(t=>t.id===id);
 
@@ -245,6 +245,9 @@ var Material = (()=>{
     const r=tu[dith?'dither':'gray'];
     return { ...(base||readRaster()), rLpi:r.lpi, rFeedS:r.feed, rPmin:r.pmin, rPmax:r.pmax, rDither:dith };
   }
+  const hasCutPaths=()=>objs.some(o=>o.type==='vec'&&o.on&&o.pathOp.includes('cut'));
+  // thickness only matters for lines set to Cut, so only show the picker then
+  function sync(){ const cel=$('matCut'); if(!cel) return; cel.style.display = (cuts(cur).length>1 && hasCutPaths()) ? '' : 'none'; }
   function info(){
     const el=$('matInfo'); if(!el) return;
     const tu=tuned(cur);
@@ -267,7 +270,7 @@ var Material = (()=>{
     el.value=cur;
     const cs=cuts(cur), cel=$('matCut');
     cel.innerHTML=cs.map(t=>'<option value="'+t.id+'">Cut '+esc(t.th)+'</option>').join('');
-    cel.style.display = cs.length>1 ? '' : 'none';
+    cel.style.display = (cs.length>1 && hasCutPaths()) ? '' : 'none';
     if(cs.length) cel.value = cs.some(t=>t.id===cutId) ? cutId : cs[0].id;
     info();
   }
@@ -295,7 +298,19 @@ var Material = (()=>{
   $('matSel').onchange=()=>apply($('matSel').value, true);
   $('matCut').onchange=()=>{ cutId=$('matCut').value; try{ localStorage.setItem(CKEY,cutId); }catch{} apply(cur, true); };
   fill();
-  return { ops, raster, fill, apply, afterTune, current:()=>cur, tag:()=>cur?tag():undefined };
+  // Ask Claude support: what the helper may see, and applying approved changes to the material's tuned values
+  function snapshot(){ return { material:cur, ops:ops() }; }
+  function applyChanges(list){
+    const tu=tuned(cur); if(!tu) return false;
+    const cs=cuts(cur), cid=cs.some(t=>t.id===cutId) ? cutId : (cs[0]?cs[0].id:'cut8');
+    for(const c of list){
+      const id = c.op==='cut' ? cid : c.op;
+      tu[id] = { ...T(id).def, ...(tu[id]||{}) };
+      tu[id][c.field] = c.field==='passes' ? Math.max(1,Math.round(c.to)) : +c.to;
+    }
+    saveLab(); syncMatPresets(cur); return true;
+  }
+  return { ops, raster, fill, sync, snapshot, applyChanges, apply, afterTune, current:()=>cur, tag:()=>cur?tag():undefined };
 })();
 // The Lab's material box and the CAM material are the same thing.
 // Switching an image between grayscale and dither picks up the material's tuned values for that mode.
