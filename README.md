@@ -58,13 +58,16 @@ Open https://j-davella.github.io/burner/ and Connect: it uses the browser's Web 
 
 ## Screen
 
-Two panels, no tabs. STOP is always at the top right.
+One panel on the left with three steps as tabs, and the bed or image filling the rest. STOP is
+always at the top right.
 
-- **Left, Run:** Frame / Start / Pause, time left and progress, the job summary, resume after a
-  stop, jog, Set zero / Go to zero, Home / Unlock / Reset, the live speed / power / rapid
-  overrides and the console (folded; a dot shows when it logged a warning).
-- **Middle:** the bed, with a small tool strip: select, pan, zoom, fit.
-- **Right, Job:** pick a **Material**, add a file, set what each line does, press **GO**.
+- **1 Prep:** the selected image or shape, shown large. Crop, rotate (90 degree buttons or any angle
+  under Size), flip, resize, brightness and contrast, dither, invert. Vectors get rotate, flip and
+  size only. Brightness, contrast and flip are applied to the burn, not just the preview.
+- **2 Nest:** Material and thickness, Add file, Ask Claude, Pucks, Center, the object list, Etch /
+  Fill / Cut for the selected shape, engraving settings, and the **GO** button.
+- **3 Run:** GO jumps here. Frame, Start, Pause, time and progress, resume after a stop, jog, Set zero,
+  Home / Unlock / Reset, the live overrides and the console. **Edit layout** goes back to Nest.
 
 **The flow**
 
@@ -78,7 +81,7 @@ Two panels, no tabs. STOP is always at the top right.
    only changes the cut settings. It lists the thicknesses you tuned in the Lab.
 4. Press **GO**. That builds the G-code and the preview. Start and Frame stay off until GO has
    been pressed for the current layout; any edit asks for GO again.
-5. Use the Run panel on the left: Frame, then Start.
+5. You land on the Run page: Frame, then Start.
 
 ## Center (design between 2 points)
 

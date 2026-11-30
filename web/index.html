@@ -24,6 +24,8 @@
 <script defer src="ui/17-pucks.js"></script>
 <script defer src="ui/18-center.js"></script>
 <script defer src="ui/19-app.js"></script>
+<script defer src="ui/20-prep.js"></script>
+<script defer src="ui/21-pages.js"></script>
 </head>
 <body class="hud">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -84,94 +86,49 @@
 
 <main id="shell">
   <!-- ===================== LEFT: RUN ===================== -->
-  <aside id="machPanel" class="side" aria-label="Run">
-    <div class="sideh"><svg class="ic"><use href="#i-machine"/></svg>Run</div>
-    <div class="sideb">
-      <div class="runbtns">
-        <button id="frameBtn" title="Trace the job outline"><svg class="ic"><use href="#i-frame"/></svg>Frame</button>
-        <button id="startBtn" class="pri"><svg class="ic"><use href="#i-play"/></svg>Start</button>
-        <button id="pauseBtn" class="warnb"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
+  <aside id="machPanel" class="side" aria-label="Controls">
+  <nav id="tabs" role="tablist" aria-label="Steps">
+    <button id="tabPrep" data-page="prep" role="tab"><b>1</b> Prep</button>
+    <button id="tabNest" data-page="nest" role="tab"><b>2</b> Nest</button>
+    <button id="tabRun" data-page="run" role="tab"><b>3</b> Run</button>
+  </nav>
+  <div class="sideb page" id="pagePrep">
+      <div id="prepNone">
+        <p class="hint">Click an image or shape on the bed to prepare it, or add one.</p>
+        <button id="prepAdd" class="pri wide"><svg class="ic"><use href="#i-add"/></svg>Add image / SVG / DXF</button>
       </div>
-      <div class="runstat">
-        <div class="timer"><b id="tLeft">--:--</b><span id="tSub">no job</span></div>
-        <div class="progwrap"><progress id="prog" value="0" max="1"></progress><div id="progTxt">-</div></div>
-      </div>
-      <div id="jobInfo" class="card muted">No job yet. Add a file and press GO.</div>
-      <div id="resumeBox" class="card resume" hidden>
-        <div class="rh"><b>Job stopped</b><span id="resWhy"></span></div>
-        <div id="resWhere" class="muted"></div>
-        <div class="fgrid one"><label for="resLine">Resume from line</label><input id="resLine" type="number" min="1" step="1"></div>
-        <div class="row"><button id="resNearest" title="The move the head was on when it stopped">Where it stopped</button><button id="resBack" title="Start a little earlier (overlap instead of a gap)">Back a bit</button></div>
-        <ul id="resWarn"></ul>
-        <label class="chk"><input id="resAck" type="checkbox"> I checked the work and the warnings above</label>
-        <div class="row"><button id="resGo" class="pri"><svg class="ic"><use href="#i-play"/></svg><span>Resume</span></button><button id="resDiscard">Discard</button></div>
-      </div>
-
-
-      <div class="jogwrap">
-        <div class="jog">
-          <button data-j="-1,1" aria-label="Jog up-left">&#8598;</button><button data-j="0,1" aria-label="Jog up">&#9650;</button><button data-j="1,1" aria-label="Jog up-right">&#8599;</button>
-          <button data-j="-1,0" aria-label="Jog left">&#9664;</button><button id="jogCancel" title="Cancel jog" aria-label="Cancel jog">&#9632;</button><button data-j="1,0" aria-label="Jog right">&#9654;</button>
-          <button data-j="-1,-1" aria-label="Jog down-left">&#8601;</button><button data-j="0,-1" aria-label="Jog down">&#9660;</button><button data-j="1,-1" aria-label="Jog down-right">&#8600;</button>
+      <div id="prepBox" style="display:none">
+        <div id="prepName" class="objname"></div>
+        <button id="prepZoom" class="wide" title="Fill the view with this one">Zoom to it</button>
+        <div class="arr-h prep-img">Crop</div>
+        <div class="row tight prep-img"><button id="cropBtn" title="Drag the yellow handles on the image edges">Crop</button><button id="uncropBtn">Reset crop</button></div>
+        <div class="arr-h">Rotate &amp; flip</div>
+        <div class="row tight"><button id="rotL" title="Turn 90 degrees left">&#8634; 90</button><button id="rotR" title="Turn 90 degrees right">90 &#8635;</button><button id="flipH" title="Mirror left-right">Flip &harr;</button><button id="flipV" title="Mirror up-down">Flip &varr;</button></div>
+        <div class="prep-img">
+          <div class="arr-h">Picture</div>
+          <div class="fgrid">
+            <label for="adjB">Brightness</label><input id="adjB" type="range" min="40" max="200" step="1" value="100">
+            <label for="adjC">Contrast</label><input id="adjC" type="range" min="40" max="250" step="1" value="100">
+          </div>
+          <div class="row chks"><label class="chk"><input id="rDither" type="checkbox"> Dither</label><label class="chk"><input id="rInvert" type="checkbox"> Invert</label><button id="adjReset" title="Back to the original look">Reset</button></div>
+          <p class="hint">Dither makes dots (good for photos on wood). Invert swaps light and dark.</p>
         </div>
-        <div class="fgrid one">
-          <label for="jogStep">Step <small>in</small></label>
-          <select id="jogStep"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.25</option><option>0.5</option><option>1</option><option>2</option><option>5</option></select>
-          <label for="jogFeedS">Feed <small>mm/s</small></label><input id="jogFeedS" type="number" value="40" step="5">
-        </div>
+        <details class="sec" data-sec="place" open>
+          <summary>Size &amp; position</summary>
+          <div class="fgrid">
+            <label for="oX">X <small>in</small></label><input id="oX" type="number" step="0.01">
+            <label for="oY">Y <small>in</small></label><input id="oY" type="number" step="0.01">
+            <label for="oW">W <small>in</small></label><input id="oW" type="number" step="0.01">
+            <label for="oH">H <small>in</small></label><input id="oH" type="number" step="0.01">
+            <label for="oR">Rot <small>&deg;</small></label><input id="oR" type="number" step="1">
+            <label class="chk"><input id="oLock" type="checkbox" checked> Lock aspect</label>
+          </div>
+          <div class="row"><button id="delBtn" class="danger">Delete</button></div>
+        </details>
+        <button id="prepNext" class="pri wide">Next: Nest &rarr;</button>
       </div>
-      <div class="bgrid">
-        <button id="zeroBtn" title="Current spot becomes work 0,0"><svg class="ic"><use href="#i-zero"/></svg>Set zero</button>
-        <button id="goZeroBtn"><svg class="ic"><use href="#i-zero"/></svg>Go to zero</button>
-        <button id="homeBtn"><svg class="ic"><use href="#i-home"/></svg>Home</button>
-        <button id="unlockBtn"><svg class="ic"><use href="#i-unlock"/></svg>Unlock</button>
-        <button id="resetBtn" title="Soft reset (Ctrl-X)"><svg class="ic"><use href="#i-reset"/></svg>Reset</button>
-      </div>
-
-      <details class="sec" data-sec="ovs" open>
-        <summary>While running</summary>
-        <div class="ovs" title="Keys: [ ] speed, - = power, Space pause">
-          <div class="ov"><b>Speed</b><span id="ovF" class="pos">-</span>
-            <button data-ov="146">-10</button><button data-ov="148">-1</button><button data-ov="144" title="Back to 100%">100</button><button data-ov="147">+1</button><button data-ov="145">+10</button></div>
-          <div class="ov"><b>Power</b><span id="ovS" class="pos">-</span>
-            <button data-pw="-10">-10</button><button data-pw="-1">-1</button><button data-pw="job" title="Back to what the job set">Job</button><button data-pw="1">+1</button><button data-pw="10">+10</button></div>
-          <div class="ov ov3"><b>Rapid</b><span id="ovR" class="pos">-</span>
-            <button data-ov="151">25</button><button data-ov="150">50</button><button data-ov="149">100</button></div>
-          <div id="pwInfo" title="Power is actual % of the laser's max ($30), capped at 100. A tweak lasts until the next operation.">-</div>
-        </div>
-      </details>
-
-      
-      <details class="sec" data-sec="console" id="consoleSec">
-        <summary>Console</summary>
-        <div id="console"></div>
-        <input id="cmd" placeholder="Send command (Enter). Up/Down = history" autocomplete="off" aria-label="Send G-code command">
-      </details>
-    
     </div>
-  </aside>
-
-  <section id="mapWrap" aria-label="Bed">
-    <canvas id="map"></canvas>
-    <nav id="rail" aria-label="View">
-      <button class="tool on" data-tool="select" title="Select (V)" aria-label="Select tool"><svg class="ic"><use href="#i-select"/></svg></button>
-      <button class="tool" data-tool="pan" title="Pan (H). Middle mouse always pans." aria-label="Pan tool"><svg class="ic"><use href="#i-pan"/></svg></button>
-      <button id="zoomInBtn" title="Zoom in (or scroll)" aria-label="Zoom in"><svg class="ic"><use href="#i-zin"/></svg></button>
-      <button id="zoomOutBtn" title="Zoom out (or scroll)" aria-label="Zoom out"><svg class="ic"><use href="#i-zout"/></svg></button>
-      <button id="fitBtn" title="Fit bed (F)" aria-label="Fit view"><svg class="ic"><use href="#i-fit"/></svg></button>
-    </nav>
-    <div id="hudStrip"></div>
-    <div id="alarmBar" role="alert"><b>ALARM</b><span>Commands are locked.</span><button id="alarmUnlock">Unlock ($X)</button><button id="alarmHome">Home ($H)</button></div>
-    <div id="dropBar" role="alert"><span></span><button id="dropAct"></button><button id="dropX" class="icon" aria-label="Dismiss">&#10005;</button></div>
-    <div id="layoutNote">Changed since GO. Press GO again.</div>
-    <div id="hover"></div>
-    <div id="busy" role="status" aria-live="polite"><div class="busy-t">Working</div><div class="busy-bar"><i></i></div><div class="busy-row"><span class="busy-p">0%</span><button id="busyCancel" class="icon">Cancel</button></div></div>
-  </section>
-
-  <!-- ===================== RIGHT: JOB ===================== -->
-  <aside id="inspector" class="side" aria-label="Job">
-    <div class="sideh"><svg class="ic"><use href="#i-layers"/></svg>Job<span class="grow"></span><button id="panelBtn" class="icon" title="Hide this panel (P)" aria-label="Toggle job panel"><svg class="ic"><use href="#i-panel"/></svg></button></div>
-    <div class="sideb">
+  <div class="sideb page" id="pageNest" hidden>
       <div class="matrow">
         <label for="matSel">Material</label>
         <select id="matSel" class="grow" title="Tuned settings from the Test Lab, for every object on the bed"></select>
@@ -242,18 +199,7 @@
             <div class="row"><input id="vPresetName" class="grow" placeholder="Save as preset"><button id="vSaveAs">Save</button></div>
           </details>
         </div>
-        <details class="sec" data-sec="place">
-          <summary>Size &amp; position</summary>
-          <div class="fgrid">
-            <label for="oX">X <small>in</small></label><input id="oX" type="number" step="0.01">
-            <label for="oY">Y <small>in</small></label><input id="oY" type="number" step="0.01">
-            <label for="oW">W <small>in</small></label><input id="oW" type="number" step="0.01">
-            <label for="oH">H <small>in</small></label><input id="oH" type="number" step="0.01">
-            <label for="oR">Rot <small>&deg;</small></label><input id="oR" type="number" step="1">
-            <label class="chk"><input id="oLock" type="checkbox" checked> Lock aspect</label>
-          </div>
-          <div class="row"><button id="delBtn" class="danger">Delete</button></div>
-        </details>
+        
         <details class="sec" data-sec="raster" id="rasterSec" open>
           <summary id="rasterHdr">Engraving</summary>
           <div class="row"><select id="rPreset" class="grow"></select><button id="rPresetDel" class="icon" title="Delete this preset">Del</button></div>
@@ -266,9 +212,7 @@
             <label for="rThresh">Skip below <small>%</small></label><input id="rThresh" type="number" step="1" value="3">
           </div>
           <div class="row chks">
-            <label class="chk"><input id="rDither" type="checkbox"> Dither</label>
-            <label class="chk"><input id="rInvert" type="checkbox"> Invert</label>
-            <label class="chk"><input id="rBidir" type="checkbox" checked> Bidirectional</label>
+                <label class="chk"><input id="rBidir" type="checkbox" checked> Bidirectional</label>
             <label class="chk"><input id="rAir" type="checkbox"> Air</label>
           </div>
           <div class="row"><input id="rPresetName" class="grow" placeholder="Save as preset"><button id="rSaveAs">Save</button></div>
@@ -281,8 +225,90 @@
         <img id="thumb" alt="Raster preview">
       </div>
     </div>
-  </aside>
-  <button id="panelShow" title="Show the job panel (P)" aria-label="Show job panel"><svg class="ic"><use href="#i-panel"/></svg></button>
+  <div class="sideb page" id="pageRun" hidden>
+      <button id="backNest" class="wide">&larr; Edit layout</button>
+      <div class="runbtns">
+        <button id="frameBtn" title="Trace the job outline"><svg class="ic"><use href="#i-frame"/></svg>Frame</button>
+        <button id="startBtn" class="pri"><svg class="ic"><use href="#i-play"/></svg>Start</button>
+        <button id="pauseBtn" class="warnb"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></button>
+      </div>
+      <div class="runstat">
+        <div class="timer"><b id="tLeft">--:--</b><span id="tSub">no job</span></div>
+        <div class="progwrap"><progress id="prog" value="0" max="1"></progress><div id="progTxt">-</div></div>
+      </div>
+      <div id="jobInfo" class="card muted">No job yet. Add a file and press GO.</div>
+      <div id="resumeBox" class="card resume" hidden>
+        <div class="rh"><b>Job stopped</b><span id="resWhy"></span></div>
+        <div id="resWhere" class="muted"></div>
+        <div class="fgrid one"><label for="resLine">Resume from line</label><input id="resLine" type="number" min="1" step="1"></div>
+        <div class="row"><button id="resNearest" title="The move the head was on when it stopped">Where it stopped</button><button id="resBack" title="Start a little earlier (overlap instead of a gap)">Back a bit</button></div>
+        <ul id="resWarn"></ul>
+        <label class="chk"><input id="resAck" type="checkbox"> I checked the work and the warnings above</label>
+        <div class="row"><button id="resGo" class="pri"><svg class="ic"><use href="#i-play"/></svg><span>Resume</span></button><button id="resDiscard">Discard</button></div>
+      </div>
+
+
+      <div class="jogwrap">
+        <div class="jog">
+          <button data-j="-1,1" aria-label="Jog up-left">&#8598;</button><button data-j="0,1" aria-label="Jog up">&#9650;</button><button data-j="1,1" aria-label="Jog up-right">&#8599;</button>
+          <button data-j="-1,0" aria-label="Jog left">&#9664;</button><button id="jogCancel" title="Cancel jog" aria-label="Cancel jog">&#9632;</button><button data-j="1,0" aria-label="Jog right">&#9654;</button>
+          <button data-j="-1,-1" aria-label="Jog down-left">&#8601;</button><button data-j="0,-1" aria-label="Jog down">&#9660;</button><button data-j="1,-1" aria-label="Jog down-right">&#8600;</button>
+        </div>
+        <div class="fgrid one">
+          <label for="jogStep">Step <small>in</small></label>
+          <select id="jogStep"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.25</option><option>0.5</option><option>1</option><option>2</option><option>5</option></select>
+          <label for="jogFeedS">Feed <small>mm/s</small></label><input id="jogFeedS" type="number" value="40" step="5">
+        </div>
+      </div>
+      <div class="bgrid">
+        <button id="zeroBtn" title="Current spot becomes work 0,0"><svg class="ic"><use href="#i-zero"/></svg>Set zero</button>
+        <button id="goZeroBtn"><svg class="ic"><use href="#i-zero"/></svg>Go to zero</button>
+        <button id="homeBtn"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+        <button id="unlockBtn"><svg class="ic"><use href="#i-unlock"/></svg>Unlock</button>
+        <button id="resetBtn" title="Soft reset (Ctrl-X)"><svg class="ic"><use href="#i-reset"/></svg>Reset</button>
+      </div>
+
+      <details class="sec" data-sec="ovs" open>
+        <summary>While running</summary>
+        <div class="ovs" title="Keys: [ ] speed, - = power, Space pause">
+          <div class="ov"><b>Speed</b><span id="ovF" class="pos">-</span>
+            <button data-ov="146">-10</button><button data-ov="148">-1</button><button data-ov="144" title="Back to 100%">100</button><button data-ov="147">+1</button><button data-ov="145">+10</button></div>
+          <div class="ov"><b>Power</b><span id="ovS" class="pos">-</span>
+            <button data-pw="-10">-10</button><button data-pw="-1">-1</button><button data-pw="job" title="Back to what the job set">Job</button><button data-pw="1">+1</button><button data-pw="10">+10</button></div>
+          <div class="ov ov3"><b>Rapid</b><span id="ovR" class="pos">-</span>
+            <button data-ov="151">25</button><button data-ov="150">50</button><button data-ov="149">100</button></div>
+          <div id="pwInfo" title="Power is actual % of the laser's max ($30), capped at 100. A tweak lasts until the next operation.">-</div>
+        </div>
+      </details>
+
+      
+      <details class="sec" data-sec="console" id="consoleSec">
+        <summary>Console</summary>
+        <div id="console"></div>
+        <input id="cmd" placeholder="Send command (Enter). Up/Down = history" autocomplete="off" aria-label="Send G-code command">
+      </details>
+    
+    </div>
+</aside>
+
+  <section id="mapWrap" aria-label="Bed">
+    <canvas id="map"></canvas>
+    <nav id="rail" aria-label="View">
+      <button class="tool on" data-tool="select" title="Select (V)" aria-label="Select tool"><svg class="ic"><use href="#i-select"/></svg></button>
+      <button class="tool" data-tool="pan" title="Pan (H). Middle mouse always pans." aria-label="Pan tool"><svg class="ic"><use href="#i-pan"/></svg></button>
+      <button id="zoomInBtn" title="Zoom in (or scroll)" aria-label="Zoom in"><svg class="ic"><use href="#i-zin"/></svg></button>
+      <button id="zoomOutBtn" title="Zoom out (or scroll)" aria-label="Zoom out"><svg class="ic"><use href="#i-zout"/></svg></button>
+      <button id="fitBtn" title="Fit bed (F)" aria-label="Fit view"><svg class="ic"><use href="#i-fit"/></svg></button>
+    </nav>
+    <div id="hudStrip"></div>
+    <div id="alarmBar" role="alert"><b>ALARM</b><span>Commands are locked.</span><button id="alarmUnlock">Unlock ($X)</button><button id="alarmHome">Home ($H)</button></div>
+    <div id="dropBar" role="alert"><span></span><button id="dropAct"></button><button id="dropX" class="icon" aria-label="Dismiss">&#10005;</button></div>
+    <div id="layoutNote">Changed since GO. Press GO again.</div>
+    <div id="hover"></div>
+    <div id="busy" role="status" aria-live="polite"><div class="busy-t">Working</div><div class="busy-bar"><i></i></div><div class="busy-row"><span class="busy-p">0%</span><button id="busyCancel" class="icon">Cancel</button></div></div>
+  </section>
+
+  <!-- ===================== RIGHT: JOB ===================== -->
 </main>
 
 <div id="labModal">

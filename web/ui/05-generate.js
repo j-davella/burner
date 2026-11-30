@@ -1,3 +1,5 @@
+// brightness / contrast set on the Prep page (100 = untouched)
+function adjFilter(o){ const a=o.adj; return (a && (a.b!==100||a.c!==100)) ? 'brightness('+a.b+'%) contrast('+a.c+'%)' : 'none'; }
 // ----- drawing on the map -----
 const OPCOL={cut:'#ff3b4e',score:'#3ce0ff',fill:'#2ee59d',off:'rgba(140,150,165,0.35)'};
 function tracePoly(P,o,p){ for(let i=0;i<p.length;i+=2){ const X=(p[i]-o.cw/2)*o.sx, Y=-(p[i+1]-o.ch/2)*o.sy; i?P.lineTo(X,Y):P.moveTo(X,Y); } }
@@ -20,7 +22,7 @@ function drawObjs(g){
     g.save(); g.translate(px(o.x+ox), py(o.y+oy)); g.rotate(-rad(o.rot)); if(!o.on) g.globalAlpha=0.28;
     if(o.type==='img'){
       if(isSel && cropMode){ g.globalAlpha=0.25; g.drawImage(o.img,0,0,o.iw,o.ih,(-W/2-o.cx*o.sx)*s,(-H/2-o.cy*o.sy)*s,o.iw*o.sx*s,o.ih*o.sy*s); }
-      g.globalAlpha=o.on?0.9:0.25; g.drawImage(o.img,o.cx,o.cy,o.cw,o.ch,-W/2*s,-H/2*s,W*s,H*s); g.globalAlpha=o.on?1:0.28;
+      g.globalAlpha=o.on?0.9:0.25; g.save(); g.scale(o.flipX?-1:1,o.flipY?-1:1); g.filter=adjFilter(o); g.drawImage(o.img,o.cx,o.cy,o.cw,o.ch,-W/2*s,-H/2*s,W*s,H*s); g.restore(); g.globalAlpha=o.on?1:0.28;
     } else {
       // cached paths in object-local mm; the view scale is applied as a transform, so
       // moving / rotating / zooming never re-traces the geometry
@@ -77,7 +79,7 @@ function generateLayout(){
     g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
     g.fillStyle='#fff'; g.fillRect(0,0,cols,rows);
     g.save(); g.translate((o.x-B.x0)/p,(B.y1-o.y)/p); g.rotate(-rad(o.rot));
-    const w=oW(o)/p, h=oH(o)/p; g.drawImage(o.img,o.cx,o.cy,o.cw,o.ch,-w/2,-h/2,w,h); g.restore();
+    const w=oW(o)/p, h=oH(o)/p; g.scale(o.flipX?-1:1,o.flipY?-1:1); g.filter=adjFilter(o); g.drawImage(o.img,o.cx,o.cy,o.cw,o.ch,-w/2,-h/2,w,h); g.restore();
     const SM=smax();
     req.imgs.push({ name:o.name, air:!!r.rAir, px:g.getImageData(0,0,cols,rows).data, cols, rows, inv:!!r.rInvert, dither:!!r.rDither,
       thumb:(o===sel || imgs.length===1),

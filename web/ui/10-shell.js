@@ -25,16 +25,7 @@ const UI = (()=>{
   });
 
   // ----- CAM panel show / hide (the Machine panel always stays) -----
-  function setPanel(on){
-    if(document.body.classList.contains('nopanel') !== !on){
-      document.body.classList.toggle('nopanel', !on);
-      store('panel', on);
-      requestAnimationFrame(()=>{ resize(); dirty=true; });
-      setTimeout(()=>{ resize(); dirty=true; }, 230);       // after the grid transition
-    }
-  }
-  $('panelBtn').onclick = ()=>setPanel(false);
-  $('panelShow').onclick = ()=>setPanel(true);
+  function setPanel(){}   // one left panel now, nothing to hide
 
   // ----- tools -----
   function setTool(t){
@@ -64,7 +55,6 @@ const UI = (()=>{
     const k=e.key;
     if(k==='v'||k==='V') setTool('select');
     else if(k==='h'||k==='H') setTool('pan');
-    else if(k==='p'||k==='P') setPanel(document.body.classList.contains('nopanel'));
     else if(k==='`') showTab('console');
     else return;
     e.preventDefault();
@@ -72,6 +62,5 @@ const UI = (()=>{
 
   // ----- restore -----
   setTool(store('tool')==='pan' ? 'pan' : 'select');
-  if(store('panel')===false) setPanel(false);
   return { showTab, setTool, setPanel };
 })();
