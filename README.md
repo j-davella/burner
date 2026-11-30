@@ -36,6 +36,22 @@ The browser opens http://localhost:8765. Pick the port, hit Connect.
 
 Options: `--port 9000` (or env `BURNER_PORT`), `--open`, `--sim-speed 20`.
 
+**As an app window (Firefox kiosk)**
+
+```
+nix run github:j-davella/burner#app      # or: ./burner-app.sh
+```
+
+`burner-app` starts the bridge if it is not already running, then opens Burner fullscreen in Firefox
+with its own profile (your normal Firefox is untouched). The **Quit** button in the top bar closes it
+(stopping the laser first if a job is running); Alt+F4 also works. Closing the window stops the
+bridge it started. The Nix package installs a "Burner" menu entry and icon. Firefox itself comes from
+your system.
+
+Your Test Lab materials, presets and settings are mirrored to `~/.local/share/burner/store.json`
+(`%APPDATA%\burner` on Windows), so they are the same in any browser or profile. The first time a
+browser that already holds settings opens this version, they are uploaded automatically.
+
 **In the browser, nothing installed** (Chrome or Edge)
 
 Open https://j-davella.github.io/burner/ and Connect: it uses the browser's Web Serial and asks which port. Same app, but no simulator and no Ask Claude (that needs the bridge).

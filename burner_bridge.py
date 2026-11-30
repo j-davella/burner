@@ -29,6 +29,7 @@ SIM_PATH = "sim"
 DATA = os.path.join((os.environ.get("APPDATA") if sys.platform.startswith("win") else os.environ.get("XDG_DATA_HOME"))
                     or os.path.expanduser("~/.local/share"), "burner")
 AUDIT = os.path.join(DATA, "assistant-audit.jsonl")
+STORE = os.path.join(DATA, "store.json")
 SIM_SPEED = 1.0
 CLAUDE = os.environ.get("BURNER_CLAUDE") or shutil.which("claude")
 
@@ -1004,7 +1005,39 @@ async def assist(req):
     return {"ok": True, "id": aid, "say": say_, "changes": changes}
 
 
-async def read_json_body(reader, hdr, limit=20000):
+# ---------- settings store ----------
+# The page keeps its settings (Test Lab materials, presets, prefs) in localStorage, which belongs to
+# one browser profile. The page mirrors every "burner.*" key here so the data survives a different
+# browser or profile (the fullscreen app uses its own). Only these keys, small values, written atomically.
+def store_load():
+    try:
+        with open(STORE, encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def store_apply(items):
+    cur = store_load()
+    n = 0
+    for k, v in (items or {}).items():
+        if not isinstance(k, str) or not k.startswith("burner.") or len(k) > 100:
+            continue
+        if v is None:
+            cur.pop(k, None); n += 1
+        elif isinstance(v, str) and len(v) <= 800000:
+            cur[k] = v; n += 1
+    if n:
+        os.makedirs(DATA, exist_ok=True)
+        tmp = STORE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(cur, fh)
+        os.replace(tmp, STORE)
+    return n
+
+
+async def read_json_body(reader, hdr, limit=2000000):
     try:
         n = int(hdr.get("content-length", "0"))
     except ValueError:
@@ -1053,6 +1086,20 @@ async def handle(reader, writer):
         await handle_ws(WS(reader, writer))
         return
 
+    if method == "POST" and path == "/store/set":
+        if hdr.get("origin", "") not in ["http://" + h for h in local_names()]:
+            await respond(writer, 403, b"Forbidden", b"bad origin")
+            return
+        body = await read_json_body(reader, hdr)
+        if not isinstance(body, dict):
+            await respond(writer, 400, b"Bad Request", b"bad body")
+            return
+        n = store_apply(body.get("items"))
+        await respond(writer, 200, b"OK", json.dumps({"ok": True, "n": n}).encode(), "application/json; charset=utf-8")
+        return
+    if method == "GET" and path.split("?")[0] == "/store":
+        await respond(writer, 200, b"OK", json.dumps(store_load()).encode(), "application/json; charset=utf-8")
+        return
     if method == "POST" and path in ("/assist", "/assist/outcome"):
         # only the page this bridge serves may call these (a foreign page cannot: wrong Origin)
         if hdr.get("origin", "") not in ["http://" + h for h in local_names()]:

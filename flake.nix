@@ -24,6 +24,27 @@
               --add-flags --open
             makeWrapper ${pkgs.python3}/bin/python3 $out/bin/burner-bridge \
               --add-flags $out/share/burner/burner_bridge.py
+
+            # app window: bridge + fullscreen Firefox (Firefox itself comes from the system)
+            cp burner-app.sh $out/share/burner/burner-app.sh
+            makeWrapper ${pkgs.runtimeShell} $out/bin/burner-app \
+              --add-flags $out/share/burner/burner-app.sh \
+              --set BURNER_BRIDGE $out/share/burner/burner_bridge.py \
+              --set BURNER_PY ${pkgs.python3}/bin/python3 \
+              --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.curl pkgs.coreutils ]}
+            install -Dm644 assets/burner.svg $out/share/icons/hicolor/scalable/apps/burner.svg
+            mkdir -p $out/share/applications
+            cat > $out/share/applications/burner.desktop <<DESKTOP
+            [Desktop Entry]
+            Type=Application
+            Name=Burner
+            Comment=GRBL laser sender
+            Exec=$out/bin/burner-app
+            Icon=burner
+            Terminal=false
+            Categories=Graphics;
+            StartupWMClass=burner
+            DESKTOP
             runHook postInstall
           '';
           meta = {
@@ -36,6 +57,7 @@
       });
 
       apps = forAll (pkgs: {
+        app = { type = "app"; program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.burner}/bin/burner-app"; };
         default = { type = "app"; program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.burner}/bin/burner"; };
       });
 
