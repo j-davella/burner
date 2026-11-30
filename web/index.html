@@ -21,6 +21,7 @@
 <script defer src="ui/12-resume.js"></script>
 <script defer src="ui/16-assist.js"></script>
 <script defer src="ui/17-pucks.js"></script>
+<script defer src="ui/18-center.js"></script>
 </head>
 <body class="hud">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -200,6 +201,17 @@
         <div class="row tight pcrow"><b>Corner 2</b><input id="pc2x" type="number" step="0.01" aria-label="Corner 2 X"><input id="pc2y" type="number" step="0.01" aria-label="Corner 2 Y"><button id="pc2here" title="Use the head position">Here</button></div>
         <div id="pcInfo" class="hint"></div>
         <div class="row"><button id="pcPlace" class="pri">Place</button><button id="pcClear">Clear</button></div>
+      </details>
+
+      <details class="sec" data-sec="center" id="centerSec">
+        <summary>Center <small>between 2 points</small></summary>
+        <p class="hint">Put the head on one corner, press Here; then the opposite corner, press Here. The design goes in the middle of the two points.</p>
+        <div class="row tight pcrow"><b>Point A</b><input id="ctAx" type="number" step="0.01" aria-label="Point A X"><input id="ctAy" type="number" step="0.01" aria-label="Point A Y"><button id="ctAhere" title="Use the head position">Here</button></div>
+        <div class="row tight pcrow"><b>Point B</b><input id="ctBx" type="number" step="0.01" aria-label="Point B X"><input id="ctBy" type="number" step="0.01" aria-label="Point B Y"><button id="ctBhere" title="Use the head position">Here</button></div>
+        <div class="row"><label class="chk"><input id="ctFitOn" type="checkbox"> Shrink or grow to fit the box</label></div>
+        <div class="fgrid"><label for="ctFit">Fit <small>%</small></label><input id="ctFit" type="number" min="10" max="100" step="1" value="90"></div>
+        <div id="ctInfo" class="hint"></div>
+        <div class="row"><button id="ctGo" class="pri">Center it</button><button id="ctUndo">Undo</button></div>
       </details>
 
       <div id="rasterBox">

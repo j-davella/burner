@@ -64,6 +64,15 @@ Two panels, no tabs. STOP is always at the top right.
    been pressed for the current layout; any edit asks for GO again.
 5. Use the Run panel on the left: Frame, then Start.
 
+## Center (design between 2 points)
+
+Open **Center** in the Job panel. Put the head on one corner and press **Here** next to Point A,
+then on the opposite corner and press **Here** next to Point B (or type the points in inches).
+**Center it** moves the selected design (or the first one) so its middle is the midpoint of the two
+points. Tick **Shrink or grow to fit the box** to also scale it to fit the box the points make (Fit %
+leaves a margin). **Undo** steps back one Center. Machine zero is not moved; the G-code is in work
+coordinates, so the burn lands on the same physical spot.
+
 ## Pucks (one design on many)
 
 For a tray of round or square pucks (coasters, blanks) stacked touching in a grid:

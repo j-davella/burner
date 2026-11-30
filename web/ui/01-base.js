@@ -59,7 +59,7 @@ const ALM = {
 const almText = c => ALM[c] ? ALM[c][0]+' '+ALM[c][1] : '';
 
 // ---------- persisted settings ----------
-const PERSIST = ['pcN','pcM','pcShape','pcFit','mode','baud','jogStep','jogFeedS','bedW','bedH','bedX0','bedY0','frameFeedS','frameS','rLpi','rFeedS','rPmin','rPmax','rOver','rThresh','rDither','rInvert','rBidir','rAir','haltErr','autoReconnect'];
+const PERSIST = ['ctFitOn','ctFit','pcN','pcM','pcShape','pcFit','mode','baud','jogStep','jogFeedS','bedW','bedH','bedX0','bedY0','frameFeedS','frameS','rLpi','rFeedS','rPmin','rPmax','rOver','rThresh','rDither','rInvert','rBidir','rAir','haltErr','autoReconnect'];
 function loadPrefs(){ try{ const p = JSON.parse(localStorage.getItem('burner.prefs')||'{}'); for(const k of PERSIST){ if(p[k]===undefined) continue; const el=$(k); if(el.type==='checkbox') el.checked=p[k]; else el.value=p[k]; } }catch{} }
 function savePrefs(){ try{ const p={}; for(const k of PERSIST){ const el=$(k); p[k]= el.type==='checkbox'?el.checked:el.value; } localStorage.setItem('burner.prefs',JSON.stringify(p)); }catch{} }
 loadPrefs();
