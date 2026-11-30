@@ -524,3 +524,7 @@ body.hud button.go.done{background:rgba(0,229,255,.18);color:#7ff3ff;box-shadow:
 body.hud button.go:disabled{opacity:.35;box-shadow:none}
 .assist{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) 0}
 .assist .aslist{margin:6px 0;padding-left:18px}
+.pcrow{align-items:center}
+.pcrow b{width:78px;flex:none;white-space:nowrap;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
+.pcrow input[type=number]{flex:1 1 0}
+.pcrow input[type=number]{width:64px;min-width:0}

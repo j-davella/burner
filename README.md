@@ -64,6 +64,23 @@ Two panels, no tabs. STOP is always at the top right.
    been pressed for the current layout; any edit asks for GO again.
 5. Use the Run panel on the left: Frame, then Start.
 
+## Pucks (one design on many)
+
+For a tray of round or square pucks (coasters, blanks) stacked touching in a grid:
+
+1. Set zero on the **outer corner** of the first puck.
+2. Jog the head to the **opposite outer corner** of the last puck (the diagonal one).
+3. Open **Pucks** in the Job panel, set **Across (X)** and **Up (Y)**, pick Round or Square, and
+   press **Here** next to Corner 2 (or type the corner in inches). Corner 1 is zero by default.
+4. Press **Place**. The loaded design is copied onto every puck, centered, and scaled to fit
+   (**Fit %** leaves a margin; round fits inside the circle, square inside the box).
+5. Press **GO** and check the preview before you burn.
+
+Because the pucks touch, the span between the corners divided by the count is the puck size, so a
+slightly bigger or smaller batch just means a different corner position. If the cells come out
+not square the smaller side is used and you get a warning. Changing a number after Place updates
+the layout; **Clear** removes the copies and brings your design back.
+
 Saving a tuned value in the Lab updates the objects that follow the material. An object whose
 numbers you changed by hand keeps them. Power and speed numbers are under "Power & speed" for the
 selected object; select an image and you see only its engraving settings.

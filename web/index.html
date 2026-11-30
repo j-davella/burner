@@ -20,6 +20,7 @@
 <script defer src="ui/11-machine.js"></script>
 <script defer src="ui/12-resume.js"></script>
 <script defer src="ui/16-assist.js"></script>
+<script defer src="ui/17-pucks.js"></script>
 </head>
 <body class="hud">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -185,6 +186,21 @@
       </div>
       <input id="gcFile" type="file" accept=".nc,.gcode,.gc,.ngc,.tap,.txt" hidden>
       <input id="imgFile" type="file" accept="image/*,.svg,.dxf" multiple hidden>
+
+      <details class="sec" data-sec="pucks" id="pucksSec">
+        <summary>Pucks <small>one design on many</small></summary>
+        <p class="hint">Set zero on the outer corner of the first puck, jog to the opposite outer corner of the last, press Here. Pucks are stacked touching, so the span divided by the count is the puck size.</p>
+        <div class="fgrid">
+          <label for="pcN">Across (X)</label><input id="pcN" type="number" min="1" step="1" value="5">
+          <label for="pcM">Up (Y)</label><input id="pcM" type="number" min="1" step="1" value="2">
+          <label for="pcShape">Shape</label><select id="pcShape"><option value="round">Round</option><option value="square">Square</option></select>
+          <label for="pcFit">Fit <small>%</small></label><input id="pcFit" type="number" min="10" max="100" step="1" value="90">
+        </div>
+        <div class="row tight pcrow"><b>Corner 1</b><input id="pc1x" type="number" step="0.01" value="0" aria-label="Corner 1 X"><input id="pc1y" type="number" step="0.01" value="0" aria-label="Corner 1 Y"><button id="pc1here" title="Use the head position">Here</button></div>
+        <div class="row tight pcrow"><b>Corner 2</b><input id="pc2x" type="number" step="0.01" aria-label="Corner 2 X"><input id="pc2y" type="number" step="0.01" aria-label="Corner 2 Y"><button id="pc2here" title="Use the head position">Here</button></div>
+        <div id="pcInfo" class="hint"></div>
+        <div class="row"><button id="pcPlace" class="pri">Place</button><button id="pcClear">Clear</button></div>
+      </details>
 
       <div id="rasterBox">
         <div id="objList" class="muted">Nothing on the bed yet.</div>
