@@ -1,7 +1,7 @@
 // Vector G-code generation, test blocks, time estimate, power sections. No DOM.
 // This is what drives the laser: tests/golden/ pins its output byte for byte.
 import Core from './core.js';
-import { toWorld, hatch, nnOrder, sq, circ, shift } from './geom.js';
+import { toWorld, hatch, nnOrder, sq, circ, shift, simplify } from './geom.js';
 const { fmt, MM } = Core;
 
 // vecs: vector objects that are on. SM: $30 (max S). Appends to lines.
@@ -9,13 +9,41 @@ const { fmt, MM } = Core;
 // set[op].air on gets it after its header and M9 after its M5. Off by default, so
 // jobs without air are byte-identical to before.
 // Order: fill -> score -> cut (cuts smallest-first so inner parts/holes go before the outline)
-export function vectorGcode(vecs, SM, lines, air){
-  const world=o=>o.polys.map(pl=>{ const r=[]; for(let i=0;i<pl.length;i+=2){ const [x,y]=toWorld(o,(pl[i]-o.cw/2)*o.sx,(pl[i+1]-o.ch/2)*o.sy); r.push(x,y); } return r; });
+// opt (all optional, nothing changes without it):
+//   tol    mm. Douglas-Peucker on every path and drop specks, so GRBL's planner is never fed
+//          thousands of sub-0.1 mm moves (that starves it and the head stalls with the laser on)
+//   accel  mm/s^2. A path made of short segments cannot reach a high feed; cap F to sqrt(accel*L)
+//          using the short end of its segment lengths. With M4 the power drops with the speed, so
+//          the burn stays even.
+//   stats  object filled with {ptsIn, ptsOut, dropped, capped}
+export function vectorGcode(vecs, SM, lines, air, opt){
+  opt=opt||{}; const tol=+opt.tol||0, accel=+opt.accel||0, stats=opt.stats||null;
+  if(stats){ stats.ptsIn=0; stats.ptsOut=0; stats.dropped=0; stats.capped=0; }
+  const world=o=>{ const out=[]; for(const pl of o.polys){ let r=[]; for(let i=0;i<pl.length;i+=2){ const [x,y]=toWorld(o,(pl[i]-o.cw/2)*o.sx,(pl[i+1]-o.ch/2)*o.sy); r.push(x,y); }
+      if(tol>0){ const n0=r.length/2; r=simplify(r,tol);
+        if(r.length>6){ const ms=tol*2, k=[r[0],r[1]]; for(let i=2;i<r.length-2;i+=2) if(Math.hypot(r[i]-k[k.length-2],r[i+1]-k[k.length-1])>=ms) k.push(r[i],r[i+1]); k.push(r[r.length-2],r[r.length-1]); r=k; }   // no moves shorter than 2x tolerance
+        if(stats){ stats.ptsIn+=n0; stats.ptsOut+=r.length/2; }
+        let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity; for(let i=0;i<r.length;i+=2){ a=Math.min(a,r[i]); c=Math.max(c,r[i]); b=Math.min(b,r[i+1]); d=Math.max(d,r[i+1]); }
+        if(Math.max(c-a,d-b)<Math.max(0.08,tol*2)){ if(stats){ stats.dropped++; stats.ptsOut-=r.length/2; } r=[]; } }
+      out.push(r); } return out; };
   const W_ = new Map(vecs.map(o=>[o,world(o)]));
-  const pick=(o,op)=>W_.get(o).filter((_,i)=>o.pathOp[i]===op);
-  const opHead=(o,op)=>{ const st_=o.set[op], S=Math.round(SM*st_.power/100), F=st_.feed*60; lines.push('; '+op+' '+o.name+' S'+S+' F'+fmt(F)+' x'+st_.passes, 'M4 S'+S, 'G1 F'+fmt(F)); if(air && st_.air) lines.push(air); return st_; };
+  const pick=(o,op)=>W_.get(o).filter((p,i)=>o.pathOp[i]===op && p.length>=4);
+  const opHead=(o,op)=>{ const st_=o.set[op], S=Math.round(SM*st_.power/100), F=st_.feed*60; lines.push('; '+op+' '+o.name+' S'+S+' F'+fmt(F)+' x'+st_.passes, 'M4 S'+S, 'G1 F'+fmt(F)); curF=F; if(air && st_.air) lines.push(air); return st_; };
   const opEnd=st_=>{ lines.push('M5 S0'); if(air && st_.air) lines.push('M9'); };
-  const emit=p=>{ lines.push('G0 X'+fmt(p[0])+' Y'+fmt(p[1])); for(let i=2;i<p.length;i+=2) lines.push('G1 X'+fmt(p[i])+' Y'+fmt(p[i+1])); };
+  let curF=0;
+  // feed this path can really reach: v = sqrt(accel * L) from the short end (25th percentile) of its segments
+  const capF=(p,F)=>{
+    if(!(accel>0) || p.length<6) return F;
+    const L=[]; for(let i=2;i<p.length;i+=2) L.push(Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])); L.sort((a,b)=>a-b);
+    const q=L[Math.floor(L.length*0.25)]||0, v=Math.sqrt(accel*Math.max(q,0.02))*60;
+    const f=Math.max(60,Math.min(F,Math.round(v/10)*10));
+    if(f<F && stats) stats.capped++;
+    return f;
+  };
+  const emit=(p,F)=>{
+    const f=F?capF(p,F):curF; if(F && f!==curF){ lines.push('G1 F'+fmt(f)); curF=f; }
+    lines.push('G0 X'+fmt(p[0])+' Y'+fmt(p[1])); for(let i=2;i<p.length;i+=2) lines.push('G1 X'+fmt(p[i])+' Y'+fmt(p[i+1]));
+  };
   for(const o of vecs){
     const polys=pick(o,'fill'); if(!polys.length) continue;
     const st_=opHead(o,'fill'), segs=hatch(polys, st_.interval);
@@ -25,16 +53,17 @@ export function vectorGcode(vecs, SM, lines, air){
   for(const o of vecs){
     const polys=nnOrder(pick(o,'score')); if(!polys.length) continue;
     const st_=opHead(o,'score');
-    for(let k=0;k<st_.passes;k++) for(const p of polys) emit(p);
+    for(let k=0;k<st_.passes;k++) for(const p of polys) emit(p, st_.feed*60);
     opEnd(st_);
   }
   const cuts=[];
-  for(const o of vecs) for(const p of pick(o,'cut')){ let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity; for(let i=0;i<p.length;i+=2){ a=Math.min(a,p[i]); c=Math.max(c,p[i]); b=Math.min(b,p[i+1]); d=Math.max(d,p[i+1]); } cuts.push({o,p,area:(c-a)*(d-b)}); }
-  cuts.sort((u,v)=>u.area-v.area);
+  for(const o of vecs) for(const p of pick(o,'cut')){ let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity; for(let i=0;i<p.length;i+=2){ a=Math.min(a,p[i]); c=Math.max(c,p[i]); b=Math.min(b,p[i+1]); d=Math.max(d,p[i+1]); } cuts.push({o,p,area:(c-a)*(d-b),ord:vecs.indexOf(o)}); }
+  const manual=vecs.some(v=>v.manual);   // user set an order: object order first, smallest-first inside each object
+  cuts.sort((u,v)=>(manual && u.ord!==v.ord ? u.ord-v.ord : u.area-v.area));
   let lastO=null;
   for(const c of cuts){
     if(c.o!==lastO){ if(lastO) opEnd(lastO.set.cut); opHead(c.o,'cut'); lastO=c.o; }
-    for(let k=0;k<c.o.set.cut.passes;k++) emit(c.p);
+    for(let k=0;k<c.o.set.cut.passes;k++) emit(c.p, c.o.set.cut.feed*60);
   }
   if(lastO) opEnd(lastO.set.cut);
   return lines;

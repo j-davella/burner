@@ -22,6 +22,8 @@
 <script defer src="ui/13-design.js"></script>
 <script defer src="ui/14-project.js"></script>
 <script defer src="ui/15-camera.js"></script>
+<script defer src="ui/16-align.js"></script>
+<script defer src="ui/17-materials.js"></script>
 <!-- effects: isolated on purpose. If it fails, effects switch off; controls never depend on it -->
 <script defer src="fx/fx.js"></script>
 </head>
@@ -156,6 +158,29 @@
         <p class="hint">Keep frame S too low to mark the work. Goggles on.</p>
       </details>
 
+      <details class="sec" data-sec="pointer">
+        <summary>Pointer &amp; alignment</summary>
+        <div id="ptrInfo" class="hint"></div>
+        <div class="fgrid one">
+          <label for="ptrX">Offset X <small>in</small></label><input id="ptrX" type="number" step="0.01" value="0">
+          <label for="ptrY">Offset Y <small>in</small></label><input id="ptrY" type="number" step="0.01" value="0">
+          <label for="ptrDotP">Dot power <small>%</small></label><input id="ptrDotP" type="number" step="1" value="15">
+          <label for="ptrDotMs">Dot time <small>ms</small></label><input id="ptrDotMs" type="number" step="50" value="300">
+        </div>
+        <div class="row tight"><button id="ptrBurn" title="Fires the real laser for a moment. Goggles on.">1 Burn dot</button><button id="ptrSet" disabled title="Jog until the pointer is on the dot, then press">2 Pointer on dot</button></div>
+        <p class="hint">Calibrate once: burn a dot on scrap, jog until the pointer sits on it, press 2.</p>
+        <div class="arr-h">3-point align</div>
+        <p class="hint">Jog until the pointer is on the sheet corner (P1), the far end of one edge (P2), then the far end of the other edge (P3).</p>
+        <div class="row tight"><button id="alP1">P1 corner</button><button id="alP2">P2 edge</button><button id="alP3">P3 edge</button><button id="alClear">Clear</button></div>
+        <div id="alPts" class="muted"></div><div id="alRes" class="hint"></div>
+        <div class="fgrid one"><label for="alMargin">Margin <small>in</small></label><input id="alMargin" type="number" step="0.05" min="0" value="0.25">
+          <label class="chk"><input id="alFit" type="checkbox"> Scale to fit sheet</label></div>
+        <div class="row tight"><button id="alApply" class="pri" disabled>Align layout</button></div>
+        <div class="arr-h">Dry run</div>
+        <div class="fgrid one"><label for="ptrFeed">Feed <small>mm/s</small></label><input id="ptrFeed" type="number" step="5" value="40"></div>
+        <div class="row tight"><button id="ptrDry" title="Laser stays off. The pointer traces every contour and image box.">Dry run with pointer</button></div>
+      </details>
+
       <details class="sec" data-sec="console" id="consoleSec">
         <summary>Console</summary>
         <div id="console"></div>
@@ -211,6 +236,7 @@
       <div id="rasterBox">
         <div class="arr-h">Objects</div>
         <div id="objList" class="muted">Nothing on the bed yet.</div>
+        <div id="ordHint" class="hint" style="display:none">The number is burn order. Type a new one and that object moves there. Images burn first, then fill, score, cut.</div>
         <div class="row tight"><button id="onlySelBtn" title="Turn every other object off">Burn only selected</button><button id="allOnBtn">All on</button></div>
       </div>
 
@@ -224,6 +250,7 @@
           <p class="hint">Click a contour to pick it, Shift-click to add. Buttons apply to picked contours, or all if none are picked.</p>
           <details class="sec" data-sec="ops" open>
             <summary>Power &amp; speed <small id="opsFrom"></small></summary>
+            <div class="row" id="cutThRow" style="display:none"><label for="vCutTh">Cut thickness</label><select id="vCutTh" class="grow" title="Which tuned cut row this part uses. Only the cut contours care."></select></div>
             <div class="row"><select id="vPreset" class="grow"></select><button id="vPresetDel" class="icon" title="Delete this preset">Del</button></div>
             <div class="opgrid">
               <span></span><span class="h">Power %</span><span class="h">mm/s</span><span class="h">Passes</span><span class="h" title="Air assist">Air</span>
@@ -378,7 +405,12 @@
         <div id="machInfo" class="muted"></div>
         <div class="row"><button id="machCapture" title="Store the controller's current $-settings in this profile">Save from controller</button><button id="machApply" class="warnb" title="Write the profile's saved $-settings that differ">Write saved</button></div>
         <label class="chk"><input id="autoReconnect" type="checkbox" checked> Reconnect if the USB drops (never restarts a job)</label>
-        <label class="chk"><input id="haltErr" type="checkbox" checked> Pause the job on a G-code error</label>
+        <label class="chk"><input id="haltErr" type="checkbox" checked disabled> Pause the job on any G-code error (always on)</label>
+        <div class="grid2">
+          <label for="pathTol">Path tolerance <small>mm</small></label><input id="pathTol" type="number" step="0.01" min="0" value="0.03" title="Straightens paths this much. Fewer, longer moves keep GRBL's planner fed. 0 = off.">
+        </div>
+        <label class="chk"><input id="capSmall" type="checkbox" checked> Slow dense paths to what the accel can do</label>
+        <p class="hint">Cuts the tiny-move floods that stall GRBL (blobs, dashes, a kink). M4 keeps the burn even while it slows.</p>
         <p class="hint">The profile keeps the bed size and offsets below, plus port and baud.</p>
       </div>
       <div class="box" style="grid-column:1/-1">

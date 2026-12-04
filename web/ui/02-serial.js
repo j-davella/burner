@@ -147,7 +147,7 @@ function onLine(l){
       const code = +l.split(':')[1];
       log((it?it.line+'  ->  ':'')+l+(ERR[code]?'  '+ERR[code]:''),'bad');
       if(it && it.jobIdx<0 && job.running){ log('A resume setup line failed, so the job was stopped before burning anything.','bad'); stopAll(); }
-      else if(it && it.jobIdx>=0 && $('haltErr').checked && !job.paused){ pauseJob(); log('Job paused on error (line '+(it.jobIdx+1)+'). Resume or STOP.','warn'); }
+      else if(it && it.jobIdx>=0 && !job.paused){ pauseJob(); log('Job paused on error (line '+(it.jobIdx+1)+'). Resume or STOP.','warn'); }
     } else if(it && it.jobIdx<0){ log('ok','dim');
       const sm=/^\$(\d+)=(.+)$/.exec(it.line); if(sm){ settings[sm[1]]=sm[2]; updateCtlInfo(); if(typeof Machines!=='undefined') Machines.onSetting(); } }
     // every line acked only means planned: the last moves are still burning. Done = acked + Idle.

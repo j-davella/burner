@@ -46,10 +46,10 @@ export function genJob(a, progress){
     done+=im.rows;
   }
   progress(done/total, 'Vectors');
-  vectorGcode(a.vecs, a.SM, lines, a.air || '');
+  vectorGcode(a.vecs, a.SM, lines, a.air || '', a.opt);
   lines.push('M5 S0','G0 X0 Y0');
   progress(1, 'Preview');
-  return { text:lines.join('\n'), count:lines.length, thumb, ...analyze(lines, a.settings, a.smax) };
+  return { text:lines.join('\n'), count:lines.length, thumb, simp:(a.opt&&a.opt.stats)||null, ...analyze(lines, a.settings, a.smax) };
 }
 
 // DXF text -> joined, normalized contours. Log lines are returned to replay in the console.

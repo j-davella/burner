@@ -9,6 +9,7 @@ const TESTS=[
   {id:'cut316', name:'Cut 3/16"',     kind:'vec', op:'cut', th:'3/16"', desc:'Square with a hole. The hole cuts first. Pass = both pieces fall out clean.', def:{power:100,feed:4,passes:3}},
   {id:'cut4',   name:'Cut 1/4"',      kind:'vec', op:'cut', th:'1/4"',  desc:'Square with a hole. The hole cuts first. Pass = both pieces fall out clean.', def:{power:100,feed:3,passes:4}},
   {id:'cut38',  name:'Cut 3/8"',      kind:'vec', op:'cut', th:'3/8"',  desc:'Square with a hole. Thick for a diode, so expect lots of passes and air assist.', def:{power:100,feed:2,passes:6}},
+  {id:'cut12',  name:'Cut 1/2"',      kind:'vec', op:'cut', th:'1/2"',  desc:'Square with a hole. Very thick for a diode. Expect many passes, air assist and a clean beam.', def:{power:100,feed:1.5,passes:8}},
   {id:'gray',   name:'Grayscale photo',kind:'ras', dither:false, desc:'Gradient bar, shaded sphere, fine lines and small text, burned as grayscale. Looking for a smooth tone range.', def:{lpi:254,feed:50,pmin:0,pmax:60}},
   {id:'dither', name:'Dither photo',  kind:'ras', dither:true,  desc:'Same test image, dithered. Looking for separate dots, not mud, and readable small text.', def:{lpi:254,feed:50,pmin:0,pmax:40}},
   {id:'ramp',   name:'Power ramp',    kind:'ras', ramp:true,    desc:'10 bars from min to max power, left to right. Find the first bar that marks (your min) and where it stops getting darker (your max). Saves to Grayscale.', def:{lpi:254,feed:50,pmin:0,pmax:100}},
@@ -230,10 +231,10 @@ var Material = (()=>{
   const tag=()=>'mat:'+cur;
   const following=(p,name)=>p===undefined || p===null || p==='mat:'+name;
 
-  function ops(){
+  function ops(cid){
     const tu=tuned(cur); if(!tu) return null;
-    const d=id=>({...T(id).def, ...(tu[id]||{})}), cs=cuts(cur);
-    const c=d(cs.some(t=>t.id===cutId) ? cutId : (cs[0]?cs[0].id:'cut8')), s=d('score'), f=d('fill');
+    const d=id=>({...T(id).def, ...(tu[id]||{})}), cs=cuts(cur), want=cid||cutId;
+    const c=d(cs.some(t=>t.id===want) ? want : (cs[0]?cs[0].id:'cut8')), s=d('score'), f=d('fill');
     return { cut:{power:c.power,feed:c.feed,passes:c.passes}, score:{power:s.power,feed:s.feed,passes:s.passes},
              fill:{power:f.power,feed:f.feed,passes:f.passes,interval:f.interval} };
   }
@@ -281,7 +282,8 @@ var Material = (()=>{
       if(o.type==='vec'){
         if(!all && !following(o.preset, cur) && !following(o.preset, prev)) continue;
         if(!v && cur) continue;                    // material with nothing tuned for vectors: leave them
-        o.set=JSON.parse(JSON.stringify(v||defaultOps())); o.preset = cur ? tag() : undefined; nv++;
+        const vv = (o.cutId && cuts(cur).some(t=>t.id===o.cutId)) ? ops(o.cutId) : v;      // a part can keep its own thickness
+        o.set=JSON.parse(JSON.stringify(vv||defaultOps())); o.preset = cur ? tag() : undefined; nv++;
       } else if(o.type==='img'){
         if(!all && !following(o.rPreset, cur)) continue;
         const r=raster(o.r); if(!r) continue;
@@ -293,9 +295,10 @@ var Material = (()=>{
   }
   function afterTune(name){ if(!cur || cur===name) apply(name, false); else fill(); }
   $('matSel').onchange=()=>apply($('matSel').value, true);
-  $('matCut').onchange=()=>{ cutId=$('matCut').value; try{ localStorage.setItem(CKEY,cutId); }catch{} apply(cur, true); };
+  $('matCut').onchange=()=>{ objs.forEach(o=>{ delete o.cutId; }); cutId=$('matCut').value; try{ localStorage.setItem(CKEY,cutId); }catch{} apply(cur, true); };
   fill();
-  return { ops, raster, fill, apply, afterTune, current:()=>cur, tag:()=>cur?tag():undefined };
+  return { ops, raster, fill, apply, afterTune, current:()=>cur, tag:()=>cur?tag():undefined,
+           cutRows:()=>cuts(cur).map(t=>({id:t.id, th:t.th})), cutId:()=>{ const cs=cuts(cur); return cs.some(t=>t.id===cutId)?cutId:(cs[0]?cs[0].id:''); } };
 })();
 // The Lab's material box and the CAM material are the same thing.
 // Switching an image between grayscale and dither picks up the material's tuned values for that mode.

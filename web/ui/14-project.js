@@ -25,7 +25,7 @@ const Project = (()=>{
   const P={ id:'', name:'', dirty:false, handle:null };
   const newId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   P.id=newId();
-  const KEYS=['type','name','x','y','rot','sx','sy','cx','cy','cw','ch','on','iw','ih','polys','pathOp','set','r','text','shape','preset','rPreset'];
+  const KEYS=['type','name','x','y','rot','sx','sy','cx','cy','cw','ch','on','iw','ih','polys','pathOp','set','r','text','shape','preset','rPreset','cutId'];
 
   // ----- (de)serialize -----
   async function blobOf(o){
@@ -37,7 +37,7 @@ const Project = (()=>{
   async function serialize(){
     const out=[];
     for(const o of objs){ const d={}; for(const k of KEYS) if(o[k]!==undefined) d[k]=o[k]; if(o.type==='img') d.blob=await blobOf(o); out.push(d); }
-    return { format:'burner-project', version:1, id:P.id, name:P.name||'Untitled', saved:new Date().toISOString(),
+    return { format:'burner-project', version:1, manual:objsManual, id:P.id, name:P.name||'Untitled', saved:new Date().toISOString(),
              machine:Machines.current().name, raster:readRaster(), objs:out };
   }
   const toDataURL=b=>new Promise((res,rej)=>{ const f=new FileReader(); f.onload=()=>res(f.result); f.onerror=()=>rej(f.error); f.readAsDataURL(b); });
@@ -62,7 +62,7 @@ const Project = (()=>{
       else { o.psel=new Set(); if(!o.set) o.set=defaultOps(); if(!o.pathOp) o.pathOp=o.polys.map(()=>'score'); }
       list.push(o);
     }
-    objs.length=0; objs.push(...list); sel=null; cropMode=false;
+    objs.length=0; objs.push(...list); sel=null; cropMode=false; objsManual=!!p.manual;
     if(p.raster) writeRaster(p.raster);
     P.id=p.id||newId(); P.name=p.name||'Untitled'; $('projName').value=P.name;
     layoutChanged(); syncProps(); fitView();

@@ -1,5 +1,5 @@
 // ---------- layout: images + vectors on the bed (work coords, mm) ----------
-const objs=[]; let sel=null, cropMode=false, layoutStale=false;
+const objs=[]; let sel=null, cropMode=false, layoutStale=false, objsManual=false;   // objsManual: user typed an order number, so cuts follow object order
 function readRaster(){ const v={}; for(const id of RFIELDS){ const el=$(id); v[id]= el.type==='checkbox'?el.checked:+el.value; } return v; }
 function writeRaster(v){ for(const id of RFIELDS){ if(v[id]===undefined) continue; const el=$(id); if(el.type==='checkbox') el.checked=v[id]; else el.value=v[id]; } }
 function layoutChanged(){
@@ -124,15 +124,18 @@ function objSummary(o){
   return ['cut','score','fill'].filter(k=>c[k]).map(k=>k+' '+c[k]).join(' · ')||'all off';
 }
 function renderObjList(){
-  const el=$('objList');
+  const el=$('objList'); $('ordHint').style.display = objs.length>1 ? '' : 'none';
   if(!objs.length){ el.className='muted'; el.textContent='Nothing on the bed yet.'; return; }
   el.className=''; el.innerHTML='';
   objs.forEach((o,i)=>{
     const d=document.createElement('div'); d.className='orow'+(o===sel?' sel':'')+(o.on?'':' off');
-    d.innerHTML='<input type="checkbox"'+(o.on?' checked':'')+' title="Include in the job"><span class="dot" style="background:'+(o.type==='img'?'#ff7a1a':'#3ce0ff')+'"></span><span class="nm"></span><span class="sm"></span>';
+    d.innerHTML='<input class="ord" type="number" min="1" max="'+objs.length+'" value="'+(i+1)+'" title="Burn order. Type a number and this object moves there, the rest shift."><input type="checkbox"'+(o.on?' checked':'')+' title="Include in the job"><span class="dot" style="background:'+(o.type==='img'?'#ff7a1a':'#3ce0ff')+'"></span><span class="nm"></span><span class="sm"></span>';
     d.querySelector('.nm').textContent=o.name; d.querySelector('.nm').title=o.name; d.querySelector('.sm').textContent=objSummary(o);
-    const cb=d.querySelector('input');
+    const cb=d.querySelector('input[type=checkbox]'), od=d.querySelector('.ord');
     cb.onclick=e=>{ e.stopPropagation(); o.on=cb.checked; layoutChanged(); };
+    od.onclick=e=>e.stopPropagation();
+    od.onchange=()=>{ const n=Math.max(1,Math.min(objs.length,Math.round(+od.value||i+1))); if(n-1!==i){ objs.splice(i,1); objs.splice(n-1,0,o); objsManual=true; layoutChanged(); } else od.value=i+1; };
+    od.onkeydown=e=>e.stopPropagation();
     d.onclick=()=>{ sel=o; cropMode=false; syncProps(); dirty=true; };
     el.appendChild(d);
   });
@@ -142,13 +145,21 @@ function syncProps(){
   $('rasterSec').style.display = sel&&sel.type==='img' ? '' : 'none';          // image OR vector settings, never both
   if(sel&&sel.type==='img'&&sel.r){ writeRaster(sel.r); fillPresetSel('rPreset','raster',sel.rPreset||''); $('rasterHdr').textContent='Engraving '+(sel.rPreset===undefined?'(default)':sel.rPreset.startsWith('mat:')?'(from '+sel.rPreset.slice(4)+')':sel.rPreset?'(preset '+sel.rPreset+')':'(edited)'); }
   $('objNone').style.display = sel?'none':''; $('objBox').style.display = sel?'':'none';
+  if(typeof syncCutTh==='function') syncCutTh();
   if(!sel) return;
   const set=(id,v)=>{ if(document.activeElement!==$(id)) $(id).value=v; };
   $('objName').textContent = sel.name+(sel.type==='vec'?'  (vector)':'  (image)');
   set('oX',(sel.x/MM).toFixed(3)); set('oY',(sel.y/MM).toFixed(3));
   set('oW',(oW(sel)/MM).toFixed(3)); set('oH',(oH(sel)/MM).toFixed(3)); set('oR',+sel.rot.toFixed(2));
   const im = sel.type==='img';
+  $('cropBtn').style.display = $('uncropBtn').style.display = im ? '' : 'none';
   $('cropBtn').disabled = !im; $('uncropBtn').disabled = !im;
+  if(im){                                      // grayscale and dithered images get different settings
+    const dth=!!(sel.r&&sel.r.rDither), show=(id,on)=>{ $(id).style.display=on?'':'none'; const l=document.querySelector('label[for='+id+']'); if(l) l.style.display=on?'':'none'; };
+    show('rPmin',!dth); show('rThresh',!dth);
+    const lb=document.querySelector('label[for=rPmax]'); if(lb) lb.firstChild.textContent = dth ? 'Power ' : 'Max power ';
+    $('rasterHdr').textContent = (dth?'Dithered image ':'Grayscale image ') + $('rasterHdr').textContent.replace(/^Engraving\s*/,'');
+  }
   $('cropBtn').textContent = cropMode ? 'Done cropping' : 'Crop';
   $('vecProps').style.display = im ? 'none' : '';
   if(!im){
@@ -158,6 +169,9 @@ function syncProps(){
     const cnt={cut:0,score:0,fill:0,off:0}; sel.pathOp.forEach(o=>cnt[o]++);
     $('pathInfo').innerHTML = '<b style="color:var(--tx)">'+sel.psel.size+'</b> of '+sel.polys.length+' contours picked &middot; <span style="color:#ff5a6a">cut '+cnt.cut+'</span> &middot; <span style="color:#3ce0ff">score '+cnt.score+'</span> &middot; <span style="color:#2ee59d">fill '+cnt.fill+'</span> &middot; off '+cnt.off;
     fillPresetSel('vPreset','vector', sel.preset||'');
+    { const used=OPS.filter(k=>cnt[k]), g=[...$('op_cut_power').parentNode.children];
+      g.forEach((e,i)=>{ const r=Math.floor(i/5)-1; e.style.display = i<5 ? (used.length?'':'none') : (used.includes(OPS[r])?'':'none'); });
+      $('op_fill_interval').parentNode.style.display = used.includes('fill')?'':'none'; }
     $('opsFrom').textContent = sel.preset===undefined ? '(default)' : sel.preset.startsWith('mat:') ? '(from '+sel.preset.slice(4)+')' : sel.preset ? '(preset '+sel.preset+')' : '(edited)';
   }
 }

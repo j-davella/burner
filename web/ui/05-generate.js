@@ -65,7 +65,8 @@ function generateLayout(){
   const imgs=act.filter(o=>o.type==='img'), vecs=act.filter(o=>o.type==='vec');
   let pitch=0;
   const air=Machines.air();
-  const req={ imgs:[], vecs:[], SM:smax(), settings:{...settings}, smax:smax(), air };
+  const req={ imgs:[], vecs:[], SM:smax(), settings:{...settings}, smax:smax(), air,
+    opt:{ tol:Math.max(0,+$('pathTol').value||0), accel:$('capSmall').checked ? Math.min(+settings[120]||1e9, +settings[121]||1e9)<1e9 ? Math.min(+settings[120]||1e9, +settings[121]||1e9) : 500 : 0, stats:{} } };
   $('thumb').style.display='none';
   for(const o of imgs){
     const r=o.r||readRaster(), lpi=+r.rLpi; if(!(lpi>0)){ log('Bad LPI on '+o.name,'bad'); return Promise.resolve(false); }
@@ -85,7 +86,7 @@ function generateLayout(){
              over:(+r.rOver||0)*MM, thresh:(+r.rThresh||0)/100, bidir:!!r.rBidir, ox:B.x0, oy:B.y1-rows*p } });
     pitch=Math.max(pitch,p);
   }
-  for(const o of vecs) req.vecs.push({ name:o.name, polys:o.polys, cw:o.cw, ch:o.ch, sx:o.sx, sy:o.sy, rot:o.rot, x:o.x, y:o.y, pathOp:o.pathOp, set:o.set });
+  for(const o of vecs) req.vecs.push({ name:o.name, polys:o.polys, cw:o.cw, ch:o.ch, sx:o.sx, sy:o.sy, rot:o.rot, x:o.x, y:o.y, pathOp:o.pathOp, set:o.set, manual:objsManual });
   if(!air && (imgs.some(o=>(o.r||readRaster()).rAir) || vecs.some(o=>OPS.some(op=>o.set[op].air)))) log('Air assist is ticked, but this machine profile has no air command (Machine tab). No air.','warn');
   const name=act.length===1?act[0].name:act.map(o=>o.name).join(' + ');
   const ver=layoutVer;
@@ -105,6 +106,7 @@ function generateLayout(){
       $('thumb').src=c.toDataURL(); $('thumb').style.display='block';
     }
     setJob(lines, name, pitch, true, res);
+    if(res.simp && res.simp.ptsIn){ const s=res.simp; log('Paths: '+s.ptsIn.toLocaleString()+' points -> '+s.ptsOut.toLocaleString()+(s.dropped?', '+s.dropped+' specks dropped':'')+(s.capped?', '+s.capped+' dense paths slowed to what accel can use':'')+'.','dim'); }
     if(layoutVer!==ver){ layoutStale=true; updateUI(); }      // edited while generating
     onMain(performance.now()-t1);
     window.__lastGen={ mainMs, worstBlockMs:worst, totalMs:performance.now()-t0, lines:res.count };

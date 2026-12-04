@@ -69,10 +69,42 @@ async function startJob(){
   if(!job.lines.length){ log('No job loaded','warn'); return; }
   if(st.state!=='Idle'){ log('Controller must be Idle to start (now '+st.state+')','warn'); return; }
   if(settings[32]==='0'){ log('Refusing to start: $32=0 (laser mode off). Laser would stay on during rapids. Send $32=1.','bad'); return; }
+  if(!preflight()) return;
   if(!travelOK()) return;
   clearHalt();
   beginRun(0, []);
   log('Job started: '+job.name,'acc');
+}
+// Everything that has gone wrong before, checked once before the laser can fire.
+// Returns false (and says why) if the job must not start.
+function preflight(){
+  let L=job.lines; const bad=[], warn=[], note=[];
+  // constant-power M3 keeps burning when the head slows or stops: use M4 (power follows speed)
+  let m3=0; for(let i=0;i<L.length;i++) if(/^M3(?!\d)/i.test(L[i])) m3++;
+  if(m3){ L=job.lines=L.map(l=>/^M3(?!\d)/i.test(l)?l.replace(/^M3(?!\d)/i,'M4'):l); note.push('changed '+m3+' M3 to M4'); }
+  const sec=job.sections, mx=sec? sec.mx.slice(1) : [];
+  if(!mx.length) bad.push('the job has no laser-on command (M4), so it would only move the head');
+  else if(mx.every(v=>v===0)) bad.push('every laser power in this job is S0, nothing would burn');
+  const peak=Math.max(0,...mx); if(peak>smax()+0.5) warn.push('peak power S'+peak+' is above $30 ('+smax()+'), GRBL will clamp it');
+  // one pass: peak feed, and moves too short for GRBL's planner
+  let maxF=0, tiny=0, moves=0, px=NaN, py=NaN;
+  for(let i=0;i<L.length;i++){
+    const l=L[i]; if(l.charCodeAt(0)!==71) continue;                 // 'G'
+    const f=/F(\d+\.?\d*)/.exec(l); if(f && +f[1]>maxF) maxF=+f[1];
+    if(l.startsWith('G1')){
+      const x=/X(-?\d+\.?\d*)/.exec(l), y=/Y(-?\d+\.?\d*)/.exec(l), nx=x?+x[1]:px, ny=y?+y[1]:py;
+      if(px===px){ moves++; if(Math.hypot(nx-px,ny-py)<0.05) tiny++; }
+      px=nx; py=ny;
+    } else if(l.startsWith('G0')){ const x=/X(-?\d+\.?\d*)/.exec(l), y=/Y(-?\d+\.?\d*)/.exec(l); if(x) px=+x[1]; if(y) py=+y[1]; }
+  }
+  const rate=Math.min(+settings[110]||Infinity, +settings[111]||Infinity);
+  if(rate<Infinity && maxF>rate+1) warn.push('top feed '+Math.round(maxF/60)+' mm/s is over the max rate ($110/$111 = '+Math.round(rate/60)+' mm/s), GRBL will clamp it');
+  if(tiny>200 && tiny>moves*0.05) warn.push(tiny.toLocaleString()+' moves are shorter than 0.05 mm. That floods GRBL and can stall it with the laser on. Raise Path tolerance in Settings and generate again');
+  if(settings[21]==='0' && settings[20]==='0') 
+  for(const m of bad) log('Refusing to start: '+m+'.','bad');
+  for(const m of warn) log('Pre-flight warning: '+m+'.','warn');
+  if(!bad.length) log('Pre-flight ok'+(note.length?' ('+note.join(', ')+')':'')+': M4 dynamic power, laser mode on.','dim');
+  return !bad.length;
 }
 // Start streaming at line `from`, after the `pre` lines (resume preamble) go out first.
 function beginRun(from, pre){

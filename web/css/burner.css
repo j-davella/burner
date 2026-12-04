@@ -158,7 +158,7 @@ details.sec>summary:hover{color:var(--tx)}
 .empty p{margin:var(--s2) 0 0}
 #objList{display:flex;flex-direction:column;gap:5px}
 #objList.muted{display:block}
-.orow{display:grid;grid-template-columns:18px 10px 1fr auto;gap:8px;align-items:center;padding:7px 9px;border:1px solid var(--ln);border-radius:var(--r2);cursor:pointer;background:var(--bg2);transition:border-color .12s,background .12s}
+.orow{display:grid;grid-template-columns:40px 18px 10px 1fr auto;gap:8px;align-items:center;padding:7px 9px;border:1px solid var(--ln);border-radius:var(--r2);cursor:pointer;background:var(--bg2);transition:border-color .12s,background .12s}
 .orow:hover{border-color:var(--ln2);background:var(--pn3)}.orow.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--accbg)}
 .orow.off{opacity:.45}.orow .dot{width:10px;height:10px;border-radius:3px}
 .orow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.orow .sm{font:11px var(--mono);color:var(--dim)}
@@ -514,3 +514,14 @@ details.sec>summary small{text-transform:none;letter-spacing:0;font-weight:500;c
 /* one place for settings: the Material picker. Per-object preset menus are hidden. */
 .row:has(> #rPreset),.row:has(> #rSaveAs),.row:has(> #vPreset),.row:has(> #vSaveAs){display:none}
 #rasterSec .fgrid,#objBox details[data-sec=place] .fgrid,#shapeProps .fgrid,#textProps .fgrid{grid-template-columns:auto minmax(0,1fr)}
+
+.orow .ord{width:40px;padding:3px 2px;text-align:center;font:600 12px var(--mono)}
+#ordHint{margin:4px 0 6px}
+.mcard{border:1px solid var(--bd,rgba(255,255,255,.14));border-radius:6px;margin:6px 0;padding:4px 8px}
+.mcard summary{cursor:pointer;padding:4px 0}
+.mrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end;margin:6px 0}
+.mrow b{min-width:92px;align-self:center}
+.mrow label{display:flex;flex-direction:column;gap:2px}
+.mrow input{width:72px}
+.addrow{margin:6px 0;width:100%}
+#cutThRow label{white-space:nowrap}
