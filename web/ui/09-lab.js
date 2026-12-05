@@ -72,8 +72,11 @@ function vdesc(t,v){ return t.kind==='vec' ? v.power+'% '+v.feed+'mm/s x'+v.pass
 function openLab(o){ $('labModal').classList.toggle('open',o); if(o) renderLab(); }
 
 function renderLab(){
-  const dl=$('labMats'); dl.innerHTML=''; Object.keys(lab.materials).sort().forEach(n=>{ const o=document.createElement('option'); o.value=n; dl.appendChild(o); });
-  if(document.activeElement!==$('labMat')) $('labMat').value=lab.current||'';
+  const ms=Object.keys(lab.materials).sort((a,b)=>a.localeCompare(b)), ls=$('labMat');
+  ls.innerHTML=(ms.length?'':'<option value="">No materials yet, click + New</option>')+(ms.length&&!lab.current?'<option value="">Pick a material</option>':'')+ms.map(n=>'<option></option>').join('');
+  { let i=ls.options.length-ms.length; ms.forEach((n,k)=>{ ls.options[i+k].value=n; ls.options[i+k].textContent=n; }); }
+  ls.value=lab.current||'';
+  $('labMatRen').disabled=$('labMatDel').disabled=!lab.current;
   $('labSlot').textContent=(lab.slot+1); $('labCols').value=lab.cols;
   const m=mat();
   const list=$('labList'); list.innerHTML='';
@@ -110,9 +113,9 @@ function renderLab(){
     tb.appendChild(r);
   }
 }
-function needMat(){ if(lab.current) return true; log('Type a material name in the Test Lab first (e.g. Poplar)','warn'); $('labMat').focus(); return false; }
+function needMat(){ if(lab.current) return true; log('Pick a material in the Test Lab, or click + New','warn'); $('labMat').focus(); return false; }
 
-$('labMat').addEventListener('change',()=>{ const n=$('labMat').value.trim(); lab.current=n; if(n) mat(); saveLab(); renderLab(); });
+$('labMat').addEventListener('change',()=>{ lab.current=$('labMat').value; saveLab(); renderLab(); });
 $('labCols').addEventListener('change',()=>{ lab.cols=Math.max(1,Math.min(20,+$('labCols').value||5)); saveLab(); });
 $('labSlotPrev').onclick=()=>{ lab.slot=Math.max(0,lab.slot-1); saveLab(); renderLab(); };
 $('labSlotNext').onclick=()=>{ lab.slot++; saveLab(); renderLab(); };

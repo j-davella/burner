@@ -83,3 +83,20 @@ renderMatProfiles=function(){
   }
 };
 renderMatProfiles();
+
+// ----- Test Lab material picker: select + New / Rename / Delete -----
+{
+  const nm=$('labMatName'); let mode='';
+  const show=m=>{ mode=m; nm.style.display=m?'':'none'; if(m){ nm.value=m==='ren'?lab.current:''; nm.focus(); nm.select(); } };
+  const done=()=>{
+    const v=nm.value; let ok=false;
+    if(mode==='new') ok=matNew(v); else if(mode==='ren') ok=matRename(lab.current,v);
+    if(ok||(mode==='ren'&&v.trim()===lab.current)){ show(''); renderLab(); }
+  };
+  $('labMatNew').onclick=()=>show(mode==='new'?'':'new');
+  $('labMatRen').onclick=()=>{ if(lab.current) show(mode==='ren'?'':'ren'); };
+  nm.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter') done(); else if(e.key==='Escape'){ e.preventDefault(); show(''); } };
+  armDelete($('labMatDel'), ()=>{ const n=lab.current; if(!n) return;
+    delete lab.materials[n]; lab.current=''; presets=presets.filter(p=>!(p.name===n||p.name.startsWith(n+' '))); savePresets(); saveLab();
+    Material.apply(Material.current()===n?'':Material.current(), false); renderLab(); log('Deleted material '+n,'dim'); });
+}

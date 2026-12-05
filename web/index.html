@@ -366,7 +366,7 @@
   <div class="modal">
     <h2>Test Lab <button id="closeLab" class="icon" aria-label="Close">&#10005;</button></h2>
     <div class="labtop">
-      <label>Material</label><input id="labMat" list="labMats" placeholder="e.g. Poplar" style="width:180px"><datalist id="labMats"></datalist>
+      <label>Material</label><select id="labMat" style="min-width:170px"></select><button id="labMatNew" class="pri" title="Create a new material">+ New</button><input id="labMatName" placeholder="Name, then Enter" style="display:none;width:150px"><button id="labMatRen" title="Rename this material">Rename</button><button id="labMatDel" class="warnb" title="Delete this material">Delete</button>
       <span class="sep"></span>
       <label>Next slot</label><button id="labSlotPrev" class="icon">&#9664;</button><b id="labSlot" class="pos">1</b><button id="labSlotNext" class="icon">&#9654;</button><button id="labSlotReset">Reset</button>
       <label>Slots per row</label><input id="labCols" type="number" min="1" max="20" style="width:56px">
