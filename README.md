@@ -4,6 +4,8 @@ GRBL laser sender for **Linux (NixOS included) and Windows** (macOS should work 
 
 The UI runs in your browser. A small Python bridge (standard library only, nothing to `pip install`) holds the serial port and serves the page.
 
+> **Burner vs. Pyre.** Burner is a really fantastic program, and it's still what I reach for when a job is more complicated: images, text, one-off layouts, anything that needs the full toolset. For batch work (coasters, the same part in a grid over and over), [Pyre](https://github.com/j-davella/pyre) is substantially better. It's a smaller Rust desktop app built just for that.
+
 ## Run
 
 **NixOS / Nix**
